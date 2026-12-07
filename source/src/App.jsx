@@ -11,11 +11,12 @@ import QuoteEditor from './pages/QuoteEditor.jsx';
 import QuoteDoc from './pages/QuoteDoc.jsx';
 import Catalog from './pages/Catalog.jsx';
 import Soon from './pages/Soon.jsx';
+import { ReportsList, ReportEditor } from './pages/Reports.jsx';
 import { Dialogs } from './lib/dialog.jsx';
 
 const NAV = [
   ['#/', 'לוח בקרה'], ['#/clients', 'לקוחות'], ['#/units', 'יחידות ותוקפים'], ['#/quotes', 'הצעות מחיר'],
-  ['#/jobs', 'הזמנות ועבודות', 1], ['#/schedule', 'יומן שיבוץ', 1], ['#/reports', 'דוחות בדיקה', 1], ['#/projects', 'פרויקטים', 1],
+  ['#/jobs', 'הזמנות ועבודות', 1], ['#/schedule', 'יומן שיבוץ', 1], ['#/reports', 'דוחות בדיקה'], ['#/projects', 'פרויקטים', 1],
   ['#/stock', 'רכש ומלאי', 1], ['#/finance', 'כספים וגבייה', 1], ['#/instruments', 'מכשירים וכיולים', 1], ['#/quality', 'איכות', 1],
   ['#/portal', 'פורטל לקוח', 1], ['#/tenders', 'מכרזים', 1], ['#/ai', 'עוזר חכם', 1], ['#/catalog', 'קטלוג ומחירון'],
 ];
@@ -44,6 +45,9 @@ export default function App() {
   else if (parts[0] === 'quotes' && parts[2] === 'print') page = <QuoteDoc id={parts[1]} />;
   else if (parts[0] === 'quotes' && parts[1]) page = <QuoteEditor key={parts[1]} id={parts[1]} />;
   else if (parts[0] === 'quotes') page = <Quotes />;
+  else if (parts[0] === 'reports' && parts[1] === 'new') page = <ReportEditor key={'new' + q.get('form')} form={q.get('form')} />;
+  else if (parts[0] === 'reports' && parts[1]) page = <ReportEditor key={parts[1]} id={parts[1]} />;
+  else if (parts[0] === 'reports') page = <ReportsList />;
   else if (parts[0] === 'catalog') page = <Catalog />;
   else page = <Soon title={(NAV.find(n => n[0] === '#/' + parts[0]) || [, 'בקרוב'])[1]} />;
 
