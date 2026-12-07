@@ -1,0 +1,75 @@
+import { useEffect, useState } from 'react';
+import { useStore } from './store.jsx';
+import { DEMO, resetDemo } from './lib/api.js';
+import { signOut } from './lib/auth.js';
+import Dashboard from './pages/Dashboard.jsx';
+import Clients from './pages/Clients.jsx';
+import ClientCard from './pages/ClientCard.jsx';
+import Units from './pages/Units.jsx';
+import Quotes from './pages/Quotes.jsx';
+import QuoteEditor from './pages/QuoteEditor.jsx';
+import QuoteDoc from './pages/QuoteDoc.jsx';
+import Catalog from './pages/Catalog.jsx';
+import Soon from './pages/Soon.jsx';
+import { Dialogs } from './lib/dialog.jsx';
+
+const NAV = [
+  ['#/', 'לוח בקרה'], ['#/clients', 'לקוחות'], ['#/units', 'יחידות ותוקפים'], ['#/quotes', 'הצעות מחיר'],
+  ['#/jobs', 'הזמנות ועבודות', 1], ['#/schedule', 'יומן שיבוץ', 1], ['#/reports', 'דוחות בדיקה', 1], ['#/projects', 'פרויקטים', 1],
+  ['#/stock', 'רכש ומלאי', 1], ['#/finance', 'כספים וגבייה', 1], ['#/instruments', 'מכשירים וכיולים', 1], ['#/quality', 'איכות', 1],
+  ['#/portal', 'פורטל לקוח', 1], ['#/tenders', 'מכרזים', 1], ['#/ai', 'עוזר חכם', 1], ['#/catalog', 'קטלוג ומחירון'],
+];
+
+function useHash() {
+  const [h, setH] = useState(location.hash || '#/');
+  useEffect(() => { const f = () => { setH(location.hash || '#/'); window.scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  return h;
+}
+
+export default function App() {
+  const { db, status, error, user, toastMsg } = useStore();
+  const hash = useHash();
+  if (error) return <div className="loading"><div className="card" style={{ maxWidth: 520 }}><b>שגיאה בחיבור</b><p className="muted">{error}</p><button className="btn" onClick={() => location.reload()}>נסה שוב</button></div></div>;
+  if (status || !db) return <div className="loading">{status || 'טוען…'}</div>;
+
+  const [path, query = ''] = hash.slice(1).split('?');
+  const parts = path.split('/').filter(Boolean);
+  const q = new URLSearchParams(query);
+  let page;
+  if (!parts.length) page = <Dashboard />;
+  else if (parts[0] === 'clients' && parts[1]) page = <ClientCard id={parts[1]} />;
+  else if (parts[0] === 'clients') page = <Clients />;
+  else if (parts[0] === 'units') page = <Units />;
+  else if (parts[0] === 'quotes' && parts[1] === 'new') page = <QuoteEditor key={'new' + q.get('type')} type={q.get('type') || 'service'} clientId={q.get('client')} />;
+  else if (parts[0] === 'quotes' && parts[2] === 'print') page = <QuoteDoc id={parts[1]} />;
+  else if (parts[0] === 'quotes' && parts[1]) page = <QuoteEditor key={parts[1]} id={parts[1]} />;
+  else if (parts[0] === 'quotes') page = <Quotes />;
+  else if (parts[0] === 'catalog') page = <Catalog />;
+  else page = <Soon title={(NAV.find(n => n[0] === '#/' + parts[0]) || [, 'בקרוב'])[1]} />;
+
+  const active = '#/' + (parts[0] || '');
+  const initials = (user?.name || '?').trim().charAt(0);
+  return (
+    <div className="layout">
+      <aside className="side">
+        <div className="logo">PURE-AIR CRM<small>מערכת הניהול של החברה</small></div>
+        <nav className="nav">
+          {NAV.map(([href, label, soon]) => (
+            <a key={href} href={href} className={active === href ? 'on' : ''} title={label}>
+              <span className="txt">{label}</span>{soon ? <span className="soon">בקרוב</span> : null}
+            </a>
+          ))}
+        </nav>
+      </aside>
+      <main className="main">
+        <div className="top noprint">
+          {DEMO && <span className="pill po">מצב הדגמה — הנתונים נשמרים רק בדפדפן הזה <button className="btn sm w" style={{ marginInlineStart: 8 }} onClick={resetDemo}>איפוס</button></span>}
+          <div className="user"><span>{user?.name}</span><span className="av">{initials}</span>{!DEMO && <button className="btn sm w" onClick={signOut}>יציאה</button>}</div>
+        </div>
+        {page}
+      </main>
+      {toastMsg && <div className="toast">{toastMsg}</div>}
+      <Dialogs />
+    </div>
+  );
+}
