@@ -4,11 +4,20 @@ import { clientName, fmtDate, today } from '../lib/util.js';
 import { ask } from '../lib/dialog.jsx';
 import Form1001, { evaluate1001, KEEP1001 } from '../forms/Form1001.jsx';
 import Form1101, { evaluate1101, KEEP1101 } from '../forms/Form1101.jsx';
-import { addYear } from '../forms/common.jsx';
+import Form0801, { evaluate0801, KEEP0801 } from '../forms/Form0801.jsx';
+import Form0901, { evaluate0901, KEEP0901 } from '../forms/Form0901.jsx';
+import { FormWO, Form1201, Form1401 } from '../forms/FormOther.jsx';
+import { addYear, addMonths } from '../forms/common.jsx';
 
+const testCheck = d => (!d.Conclusion ? 'יש לסמן מסקנה' : !d.TechSig ? 'חסרה חתימת הבודק' : null);
 export const FORMS = {
-  '10-01': { title: 'מנדף ביולוגי', C: Form1001, ev: evaluate1001, keep: KEEP1001, unitMatch: /ביולוג/ },
-  '11-01': { title: 'מנדף כימי / פחם פעיל / עמדת שאיבה / זרוע יניקה', C: Form1101, ev: evaluate1101, keep: KEEP1101, unitMatch: /כימי|פחם|שאיבה|יניקה/ },
+  'WO': { title: 'הוראת עבודה', short: 'הוראת עבודה', C: FormWO, keep: [], check: () => null },
+  '08-01': { title: 'חדר נקי / חופה למינרית / מכונת מילוי', short: 'חדר נקי', C: Form0801, ev: evaluate0801, keep: KEEP0801, check: testCheck, test: true },
+  '09-01': { title: 'יחידה למינרית', short: 'יחידה למינרית', C: Form0901, ev: evaluate0901, keep: KEEP0901, check: testCheck, test: true },
+  '10-01': { title: 'מנדף ביולוגי', short: 'מנדף ביולוגי', C: Form1001, ev: evaluate1001, keep: KEEP1001, check: testCheck, test: true },
+  '11-01': { title: 'מנדף כימי / פחם פעיל / עמדת שאיבה / זרוע יניקה', short: 'מנדף כימי', C: Form1101, ev: evaluate1101, keep: KEEP1101, check: testCheck, test: true },
+  '12-01': { title: 'ביצוע חיטוי במי חמצן', short: 'חיטוי במי חמצן', C: Form1201, keep: [], check: d => (!d.ApproverSig ? 'חסרה חתימת המאשר' : null) },
+  '14-01': { title: 'אישור ביצוע עבודה', short: 'אישור ביצוע עבודה', C: Form1401, keep: [], check: d => (!d.ClientSig ? 'חסרה חתימת הלקוח' : null) },
 };
 const isForm = j => j.Type === 'fieldform';
 const mySig = () => { try { return JSON.parse(localStorage.getItem('pa_tech') || '{}'); } catch { return {}; } };
@@ -18,11 +27,12 @@ export function ReportsList() {
   const list = db.jobs.filter(isForm).sort((a, b) => (b.Data?.TestDate || '').localeCompare(a.Data?.TestDate || ''));
   return (
     <>
-      <div className="top"><h1>דוחות בדיקה – טפסי שטח</h1>{Object.entries(FORMS).map(([k, f]) => <a key={k} className="btn" href={`#/reports/new?form=${k}`}>+ טופס {k} · {f.title.split(' / ')[0]}</a>)}</div>
+      <div className="top"><h1>דוחות בדיקה – טפסי שטח</h1></div>
+      <div className="ff-pick">{Object.entries(FORMS).map(([k, f]) => <a key={k} className="ff-card" href={`#/reports/new?form=${k}`}><small>{k === 'WO' ? 'טופס' : 'טופס ' + k}</small><b>{f.short}</b></a>)}</div>
       <div className="card">
         {list.length ? <table className="t"><thead><tr><th>תאריך</th><th>טופס</th><th>לקוח</th><th>יחידה</th><th>בודק</th><th>מסקנה</th><th>סטטוס</th></tr></thead><tbody>
           {list.map(j => <tr key={j.id} className="click" onClick={() => (location.hash = '#/reports/' + j.id)}>
-            <td className="ltr">{fmtDate(j.Data?.TestDate)}</td><td>{j.FormType} · {FORMS[j.FormType]?.title.split(' / ')[0]}</td><td>{clientName(db, j.ClientId)}</td><td>{j.Data?.UnitNo || '—'}</td><td>{j.Data?.TechName || '—'}</td>
+            <td className="ltr">{fmtDate(j.Data?.TestDate)}</td><td>{j.FormType === 'WO' ? '' : j.FormType + ' · '}{FORMS[j.FormType]?.short}</td><td>{clientName(db, j.ClientId)}</td><td>{j.Data?.UnitNo || '—'}</td><td>{j.Data?.TechName || '—'}</td>
             <td>{j.Data?.Conclusion ? <span className={'pill ' + (j.Data.Conclusion === 'שמיש' ? 'pg' : 'pr')}>{j.Data.Conclusion}</span> : '—'}</td>
             <td><span className={'pill ' + (j.Status === 'ממתין לאישור' ? 'po' : j.Status === 'אושר' ? 'pg' : 'pn')}>{j.Status || 'טיוטה'}</span></td></tr>)}
         </tbody></table> : <div className="empty">עוד אין טפסים. בחרו טופס למעלה כדי להתחיל.</div>}
@@ -35,13 +45,13 @@ function prefill(db, clientId, unitId) {
   const c = db.clients.find(x => x.id === clientId) || {};
   const u = db.units.find(x => x.id === unitId) || {};
   const p = db.contacts.find(x => x.ClientId === clientId && x.IsPrimary) || db.contacts.find(x => x.ClientId === clientId) || {};
-  return { Client: c.Title || '', Address: c.Address || '', City: c.City || '', Phone: p.Phone || c.Phone || '', Contact: p.Title || '', Dept: u.Dept || '', Building: u.Building || '', Floor: u.Floor || '', Room: u.Room || '', UnitNo: u.Serial || u.Title || '', ClientNo: u.ClientNo || '', Model: u.Model || '', Maker: u.Maker || '' };
+  return { Client: c.Title || '', Address: c.Address || '', City: c.City || '', Phone: p.Phone || c.Phone || '', Email: p.Email || c.Email || '', Contact: p.Title || '', Dept: u.Dept || '', Building: u.Building || '', Floor: u.Floor || '', Room: u.Room || '', UnitNo: u.Serial || u.Title || '', ClientNo: u.ClientNo || '', Model: u.Model || '', Maker: u.Maker || '' };
 }
 
 export function ReportEditor({ id, form }) {
   const { db, add, update, remove, user, toast } = useStore();
   const ex = id ? db.jobs.find(j => j.id === id) : null;
-  const [job, setJob] = useState(() => ex || { Type: 'fieldform', FormType: form || '10-01', ClientId: '', UnitId: '', Status: 'טיוטה', Data: { TestDate: today(), ValidUntil: addYear(today()), TechName: mySig().name || user?.name || '', TechSig: mySig().sig || '' } });
+  const [job, setJob] = useState(() => ex || { Type: 'fieldform', FormType: form || '10-01', ClientId: '', UnitId: '', Status: 'טיוטה', Data: { ...(form === 'WO' ? { WoNo: String(1000 + db.jobs.filter(j => j.FormType === 'WO').length + 1), ExecDate: today() } : {}), ...(form === '14-01' ? { ExecDate: today() } : {}), TestDate: today(), ValidUntil: addYear(today()), TechName: mySig().name || user?.name || '', TechSig: mySig().sig || '' } });
   const [saved, setSaved] = useState(true);
   const [copied, setCopied] = useState('');
   const timer = useRef(null);
@@ -57,12 +67,13 @@ export function ReportEditor({ id, form }) {
     return () => clearTimeout(timer.current);
   }, [job]); // eslint-disable-line
 
-  const sug = F ? F.ev(d).overall : null;
+  const sug = F?.ev ? F.ev(d).overall : null;
   useEffect(() => {
     if (d.ConcManual || sug === null) return;
     const v = sug ? 'שמיש' : 'אינו שמיש';
     if (d.Conclusion !== v) set('Conclusion', v);
   }, [sug]); // eslint-disable-line
+  useEffect(() => { if (F?.test && d.TestDate) { const v = d.Grade === 'A' ? addMonths(d.TestDate, 6) : addYear(d.TestDate); if (d.ValidUntil !== v) set('ValidUntil', v); } }, [d.Grade]); // eslint-disable-line
   useEffect(() => { if (d.TechSig) try { localStorage.setItem('pa_tech', JSON.stringify({ name: d.TechName || '', sig: d.TechSig })); } catch {} }, [d.TechSig]);
 
   // After typing a velocity like 0.45 — jump to the next point; Enter also jumps
@@ -87,21 +98,20 @@ export function ReportEditor({ id, form }) {
     else { const n = await add('jobs', rec); location.hash = '#/reports/' + n.id; }
   };
   const finish = async () => {
-    if (!d.Conclusion) { toast('יש לסמן מסקנה'); return; }
-    if (!d.TechSig) { toast('חסרה חתימת הבודק'); return; }
+    const err = F.check(d); if (err) { toast(err); return; }
     await saveNow({ Status: 'ממתין לאישור' }); toast('הטופס נשלח לאישור');
   };
 
   return (
     <div className="ff" onInput={onInput} onKeyDown={onKey}>
       <div className="top noprint">
-        <h1>טופס {job.FormType} · {F.title}</h1><span className="sp" />
+        <h1>{job.FormType === 'WO' ? '' : `טופס ${job.FormType} · `}{F.title}</h1><span className="sp" />
         <span className="muted">{ex ? (saved ? 'נשמר ✓' : 'שומר…') : ''}</span>
         <button className="btn w" onClick={() => saveNow()}>שמירה</button>
         <button className="btn w" onClick={() => window.print()}>הדפסה / PDF</button>
         <button className="btn g" onClick={finish}>סיום ושליחה לאישור</button>
       </div>
-      <div className="ff-print-h"><b>PURE-AIR PROJECTS</b> · דו״ח בדיקה – {F.title} · טופס {job.FormType}</div>
+      <div className="ff-print-h"><b>PURE-AIR PROJECTS</b> · {F.test ? 'דו״ח בדיקה – ' : ''}{F.title}{job.FormType === 'WO' ? '' : ' · טופס ' + job.FormType} · גרסה 2.0</div>
       {!ex && (
         <div className="card noprint" style={{ marginBottom: 12 }}>
           <div className="ff-grid">
@@ -112,7 +122,7 @@ export function ReportEditor({ id, form }) {
       )}
       {copied && <div className="banner noprint">נתוני המכשיר הועתקו מהבדיקה הקודמת ({copied}). נשאר רק למדוד.</div>}
       {job.Status === 'ממתין לאישור' && <div className="banner noprint">הטופס נשלח לאישור. אפשר עדיין לתקן אותו.</div>}
-      <F.C d={d} set={set} />
+      <F.C d={d} set={set} db={db} job={job} />
       {ex && <div className="noprint" style={{ marginTop: 16 }}><button className="btn r" onClick={async () => { if (await ask('למחוק את הטופס?')) { await remove('jobs', ex.id); location.hash = '#/reports'; } }}>מחיקת הטופס</button></div>}
     </div>
   );
