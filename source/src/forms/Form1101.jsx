@@ -10,14 +10,18 @@ const FILTERS = ['קדם מסנן', 'מסנן פחם', 'מסנן HEPA'];
 // Requirement per row, as written on the paper form
 function reqFor(d, row) {
   const t = d.DevType || 'מנדף כימי';
-  if (t === 'עמדת שאיבה' || t === 'זרוע יניקה') { const m = +d.ClientReq; return d.ClientReq ? { min: m, text: `לפי דרישת הלקוח · מינימום ${d.ClientReq}` } : { min: null, text: 'לפי דרישת הלקוח (יש להזין)' }; }
+  if (t === 'עמדת שאיבה' || t === 'זרוע יניקה') return d.ClientReq ? { min: +d.ClientReq, text: `לפי דרישת הלקוח · מינימום ${d.ClientReq}` } : { min: 0.25, max: 0.5, text: '0.25–0.50 · מהירות לכידה (ACGIH)' };
   if (row.startsWith('full')) return t === 'מנדף פחם פעיל' ? { min: 0.4, max: 0.6, text: 'פחם פעיל: 0.40–0.60 · NF X 15-211' } : { min: 0.5, text: 'כימי: מינימום 0.50 · ת"י 1839' };
   return d.Control === 'אוטומטי' || d.Control === 'ידני' ? { min: 0.5, text: 'מינימום 0.50 (עם בקרה אלקטרונית)' } : { min: 0.75, text: 'מינימום 0.75' };
 }
 
 export const KEEP1101 = ['DevType', 'Control', 'SpeedA', 'SpeedB', 'Hours', 'Gauge', 'GaugeUnit', 'CarbonSku', 'HepaSku', 'Restricted', 'ClientReq'];
 
-const GEN = { 'מנדף פחם פעיל': ['מצב כללי של המנדף', 'מערכת הסינון (מסנני פחם פעיל)', 'מונה שעות ומערכת התרעה', 'מערכות השירות'] };
+const ARM = t => t === 'עמדת שאיבה' || t === 'זרוע יניקה';
+const SMOKE_ARM = t => [`מערבולות בחדר מול פתח ${t === 'זרוע יניקה' ? 'הזרוע' : 'העמדה'} – במרחק 300 מ"מ`, `לכידת העשן בפתח ${t === 'זרוע יניקה' ? 'הזרוע' : 'העמדה'} – במרחק 100 מ"מ`, 'זרימה נגדית במשטח העבודה'];
+export const smokeItems = t => (ARM(t) ? SMOKE_ARM(t) : SMOKE);
+export const MAINT = [['החלפת מסנן HEPA H14', 'a'], ['חיטוי היחידה – הזרוע ותיבת הסינון', 'a'], ['ניקוי הזרוע / פתח היניקה', 'a'], ['ניקוי משטחים חיצוניים', 'a'], ['בדיקה ויזואלית לאיתור סדקים / נזקים בזרוע ובתיבת הסינון', 'c'], ['בדיקת חיזוק החיבורים והמפרקים', 'c'], ['בדיקת תקע החשמל', 'c'], ['בדיקת כבל החשמל', 'c'], ['בדיקה ויזואלית של קדם המסנן', 'c'], ['בדיקת תפקוד המפוח וזרימת האוויר', 'c']];
+const GEN = { 'זרוע יניקה': ['מערכת הסינון', 'מערכת השירות', 'מצב מובילי הפליטה', 'מערכת זרוע היניקה'], 'עמדת שאיבה': ['מערכת הסינון', 'מערכת השירות', 'מצב מובילי הפליטה', 'מערכת עמדת השאיבה'], 'מנדף פחם פעיל': ['מצב כללי של המנדף', 'מערכת הסינון (מסנני פחם פעיל)', 'מונה שעות ומערכת התרעה', 'מערכות השירות'] };
 const GEN_DEFAULT = ['מצב כללי של המנדף', 'מערכות השירות', 'מצב מובילי הפליטה', 'מערכת הבקרה וההתרעה'];
 export const genItems = t => GEN[t] || GEN_DEFAULT;
 
@@ -31,9 +35,10 @@ export function evaluate1101(d) {
     if (!means.length) return null;
     return means.every(m => m >= r.min && (r.max ? m <= r.max : true));
   };
-  const pairs = { full: pairOk('fullH', 'fullL'), c30: t === 'מנדף כימי' ? pairOk('c30H', 'c30L') : null };
+  const armOk = () => { const r = reqFor(d, 'fullH'); const h = avg([0, 1, 2, 3, 4].map(i => d['fullH' + i])), l = avg([0, 1, 2, 3, 4].map(i => d['fullL' + i])); const m = avg([h, l]); return m === null ? null : m >= r.min && (r.max ? m <= r.max : true); };
+  const pairs = { full: ARM(t) ? armOk() : pairOk('fullH', 'fullL'), c30: t === 'מנדף כימי' ? pairOk('c30H', 'c30L') : null };
   const res = rows.map(([k, l]) => ({ k, l, a: avg([0, 1, 2, 3, 4].map(i => d[`${k}${i}`])), r: reqFor(d, k), ok: k.startsWith('full') ? pairs.full : pairs.c30 }));
-  const checks = [...genItems(t).map((_, i) => d['g' + i]), ...SMOKE.map((_, i) => d['s' + i]), ...FUNC.map((_, i) => d['f' + i]), ...ENV.map((_, i) => d['e' + i])].filter(Boolean);
+  const checks = [...genItems(t).map((_, i) => d['g' + i]), ...smokeItems(t).map((_, i) => d['s' + i]), ...(ARM(t) ? MAINT.map((_, i) => d['m' + i]) : []), ...FUNC.map((_, i) => d['f' + i]), ...ENV.map((_, i) => d['e' + i])].filter(Boolean);
   const hepaOk = String(d.HepaPen ?? '').trim() === '' ? null : +d.HepaPen <= 0.01;
   const parts = [pairs.full, pairs.c30, hepaOk].filter(x => x !== null);
   const overall = parts.length ? parts.every(Boolean) && !checks.includes('לא תקין') : null;
@@ -61,10 +66,14 @@ export default function Form1101({ d, set }) {
         </div>
       </Section>
 
-      <Section n="" title="בדיקה כללית" note="נדרש לדוח"><CheckList items={genItems(E.t)} data={d} set={set} prefix="g" /></Section>
+      <Section n="" title="בדיקה כללית" note="נדרש לדוח"><CheckList items={genItems(E.t)} data={d} set={set} prefix="g" na={ARM(E.t) ? [1, 2] : []} /></Section>
+      {ARM(E.t) && <Section n="" title="בדיקות ופעולות תחזוקה ביחידה" note="מה שלא סומן ייכתב בדוח N/A">
+        <div className="ff-list">{MAINT.map(([m, k], i) => <div className="ff-li" key={m}><span className="ff-lbl">{m}</span><Choice small options={k === 'a' ? ['בוצע', 'לא בוצע'] : ['תקין', 'לא תקין']} value={d['m' + i]} onChange={v => set('m' + i, v)} /><span /></div>)}</div>
+      </Section>}
 
       <Section n="3" title="מהירות אוויר בפתח (m/s)" note='מנדף כימי: ת"י 1839 · פחם פעיל: NF X 15-211'>
         {(E.t === 'עמדת שאיבה' || E.t === 'זרוע יניקה') && <div style={{ marginBottom: 10 }}><F label="דרישת הלקוח – מינימום (m/s)" value={d.ClientReq} onChange={v => set('ClientReq', v)} /></div>}
+        {(E.t === 'עמדת שאיבה' || E.t === 'זרוע יניקה') && <div className="banner" style={{ marginBottom: 10 }}>בזרוע / עמדה: נקודה 1 = מרכז הפתח. אפשר למלא נקודה אחת בלבד.</div>}
         <div className="ff-hood">
           <svg viewBox="0 0 160 100" width="160" height="100"><rect x="4" y="4" width="152" height="92" fill="none" stroke="#0f1e33" strokeWidth="2" />{[[22, 22, 1], [138, 22, 2], [80, 50, 3], [22, 78, 4], [138, 78, 5]].map(([x, y, n]) => <g key={n}><circle cx={x} cy={y} r="10" fill="#fff" stroke="#0b5cab" strokeWidth="2" /><text x={x} y={y + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill="#0b5cab">{n}</text></g>)}</svg>
           <div className="muted" style={{ fontSize: 13 }}>פתח המנדף – מבט מהחזית. מדידה ב־5 נקודות: ארבע פינות הפתח והמרכז. בחריגה מהדרישה – מדידה מלאה ב־15 נקודות.</div>
@@ -75,7 +84,7 @@ export default function Form1101({ d, set }) {
       </Section>
 
       <Section n="4" title="בדיקת עשן ותפקוד">
-        <CheckList items={SMOKE} data={d} set={set} prefix="s" />
+        <CheckList items={smokeItems(E.t)} data={d} set={set} prefix="s" />
         <div className="lbl" style={{ marginTop: 8 }}>בדיקת תפקוד</div>
         <CheckList items={FUNC} data={d} set={set} prefix="f" />
       </Section>

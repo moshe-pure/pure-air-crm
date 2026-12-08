@@ -50,7 +50,7 @@ export function Result({ ok }) {
 }
 
 // Rows of check items: each with תקין/לא תקין and a note
-export function CheckList({ items, data, set, prefix }) {
+export function CheckList({ items, data, set, prefix, na = [] }) {
   const allOk = items.every((_, i) => data[`${prefix}${i}`] === 'תקין');
   return (
     <div className="ff-list">
@@ -58,7 +58,7 @@ export function CheckList({ items, data, set, prefix }) {
       {items.map((it, i) => (
         <div className="ff-li" key={it}>
           <span className="ff-lbl">{it}</span>
-          <OkBad value={data[`${prefix}${i}`]} onChange={v => set(`${prefix}${i}`, v)} />
+          <div className="row" style={{ gap: 6 }}><OkBad value={data[`${prefix}${i}`]} onChange={v => set(`${prefix}${i}`, v)} />{na.includes(i) && <div className="ff-choice"><button type="button" className={data[`${prefix}${i}`] === 'לא נדרש' ? 'on' : ''} onClick={() => set(`${prefix}${i}`, data[`${prefix}${i}`] === 'לא נדרש' ? '' : 'לא נדרש')}>לא נדרש</button></div>}</div>
           <input className="f" placeholder="הערה" value={data[`${prefix}${i}n`] || ''} onChange={e => set(`${prefix}${i}n`, e.target.value)} />
         </div>
       ))}
