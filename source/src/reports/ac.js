@@ -52,6 +52,12 @@ export async function buildAC(job) {
       growRow(s, ctx, 101, 34);
     } else {
       for (let r = 84; r <= 116; r++) hide(r);
+      T('C124', 'הדו"ח כולל מפרט טכני, אפיון החדר, מיפוי החדר, ממצאים והשוואתם לדרישות, מסקנות והמלצות. מצורפות לו תעודות הסמכה של הטכנאי ותעודות כיול של המכשירים.');
+      // the rest of that page (sections 6-7) moves up to the previous page: drop the page break, its footer and the next logo
+      const foot = 88, logo = 89; // template page 4 starts at row 89
+      [foot, logo].forEach(hide);
+      s.x = s.x.replace(new RegExp(`<brk id="${foot}"[^>]*/>`), '').replace(/<rowBreaks count="(\d+)" manualBreakCount="(\d+)">/, (m, a, b2) => `<rowBreaks count="${a - 1}" manualBreakCount="${b2 - 1}">`);
+      ctx.drawing = ctx.drawing.replace(/<xdr:twoCellAnchor[\s\S]*?<\/xdr:twoCellAnchor>/g, a => (/name="(לוגו|פרטי החברה)/.test(a) && [foot - 1, logo - 1].includes(+a.match(/<xdr:from>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/)[1]) ? '' : a));
       [['B117', '5.'], ['B119', '5.1'], ['B120', '5.2'], ['B124', '5.3'], ['B126', '6.'], ['B128', '6.1'], ['B129', '6.2'], ['B130', '6.3']].forEach(([r, v]) => T(r, v));
     }
     T('B132', `אפיון החדר: ${name}`); T('B177', `מיפוי החדר: ${name}`);
@@ -105,7 +111,7 @@ export async function buildAC(job) {
     blocks.push(K.simple(tR, [
       { p: tR + 2, fill: r => T('B' + r, pass ? `בדיקה תקופתית חוזרת עד ${my(d.ValidUntil)}.` : 'יש לתקן את הליקויים ולבצע בדיקה חוזרת.') },
       { p: tR + 3, fill: r => { at.rec = r; } }]));
-    blocks.push(K.withText({ head: 0, rows: [{ p: tA }] }));
+    blocks.push(K.withText({ head: 0, rows: [{ p: tA, fill: r => { K.copyText(tA, r); if (!iso) T('B' + r, '** נספחים: תעודות הסמכה ותעודות כיול מכשירים.'); } }] }));
 
     const tplConc = s.getFormula('B' + (tC + 2)), tplRec = s.getFormula('B' + (tR + 3));
     const unesc = x => x.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
