@@ -4,6 +4,7 @@ import { fillTemplate, dmy, my, serial } from './excel.js';
 import { protoRows, findRow, layoutPages, overall, kit } from './layout.js';
 import { boxes, volText } from './common.js';
 import { SMOKE1001 } from '../forms/Form1001.jsx';
+import { drawMap } from './drawing.js';
 
 const num = v => (String(v ?? '').trim() === '' || isNaN(+v) ? null : +v);
 const COLS = ['C', 'D', 'E', 'F', 'G', 'H'];
@@ -18,6 +19,8 @@ export async function buildBscAnnex(job) {
   const hasOp = num(d.po05) !== null || num(d.po50) !== null;
   const part = d.PartDone === 'כן';
 
+  // form numbering: column by column, rear row first (1 rear, 2 front, 3 rear …)
+  const media = typeof document === 'undefined' ? {} : { 'xl/media/image1.png': await drawMap({ d, title: 'מנדף ביולוגי – אזור עבודה Grade A', pts: Array.from({ length: n }, (_, i) => [i % 2, Math.floor(i / 2), i + 1]), cols: half, parts: 1, inflow: 4, filter: `מסנן אספקה HEPA${d.hepaSupDim ? ` ${d.hepaSupDim}` : ''}`, front: 'פתח העבודה – חלון חזיתי', note2: 'מדידת המהירות כ-100 מ"מ מתחת לקצה החלון.' }) };
   return fillTemplate('/templates/bsc-annex1.xlsx', (s, b, ctx) => {
     const P0 = findRow(s, 'תוצאות הבדיקה') - 1;
     const last = +ctx.wb.match(/_xlnm\.Print_Area"[^>]*>[^<]*\$(\d+)</)[1];
@@ -100,5 +103,5 @@ export async function buildBscAnnex(job) {
     const res = at.res.map(r => 'I' + r);
     s.formula('B' + at.conc, overall(tplConc, res)); s.formula('B' + at.rec, overall(tplRec, res));
     upper.forEach(([ref, f]) => s.formula(ref, overall(f, res)));
-  });
+  }, media);
 }

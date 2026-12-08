@@ -4,6 +4,7 @@ import { fillTemplate, dmy, my, serial } from './excel.js';
 import { protoRows, findRow, layoutPages, overall, kit } from './layout.js';
 import { boxes, volText } from './common.js';
 import { SMOKE0901 } from '../forms/Form0901.jsx';
+import { drawMap } from './drawing.js';
 
 const num = v => (String(v ?? '').trim() === '' || isNaN(+v) ? null : +v);
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -12,47 +13,6 @@ const maxOf = (d, k) => { const v = [0, 1, 2].map(i => num(d[`${k}_${i}`])).filt
 
 export const laminarProblem = job => (!job.Data?.Conclusion ? 'חסרה מסקנה בטופס' : null);
 export const laminarFileName = job => { const d = job.Data || {}; return `דוח יחידה למינרית ${d.UnitNo || ''} ${dmy(d.TestDate).replace(/\//g, '.')}.xlsx`.replace(/\s+/g, ' '); };
-
-// Measurement map: unit outline, 8 velocity points, particle points, legend and title block (black & white, CAD style)
-async function drawMap(d, annex, title) {
-  const W = 3000, H = 3540, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.strokeStyle = '#000'; g.fillStyle = '#000';
-  g.lineWidth = 10; g.strokeRect(40, 40, W - 80, H - 80); g.lineWidth = 3; g.strokeRect(70, 70, W - 140, H - 140);
-  const font = (px, b) => { g.font = `${b ? 'bold ' : ''}${px}px David, Arial`; };
-  g.textAlign = 'center'; g.direction = 'rtl'; font(76, true); g.fillText(`${title} – מיפוי נקודות המדידה`, W / 2, 190);
-  // unit (plan view)
-  const x0 = 420, y0 = 420, w = 2160, h = 1180;
-  g.lineWidth = 8; g.strokeRect(x0, y0, w, h);
-  g.save(); g.setLineDash([30, 20]); g.lineWidth = 4; g.strokeRect(x0 + 80, y0 + 80, w - 160, h - 160); g.restore();
-  font(54); g.fillText(`מסנן אספקה HEPA${d.sfW && d.sfL ? ` ${d.sfW}X${d.sfL}` : ''}`, W / 2, y0 + 150);
-  const pts = []; for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) pts.push([x0 + w - 300 - k * ((w - 600) / 3), y0 + 400 + r * 420]);
-  pts.forEach(([x, y], i) => { g.lineWidth = 5; g.beginPath(); g.arc(x, y, 46, 0, 7); g.stroke(); g.beginPath(); g.moveTo(x - 70, y); g.lineTo(x + 70, y); g.moveTo(x, y - 70); g.lineTo(x, y + 70); g.stroke(); font(60, true); g.fillText(String(i + 1), x + 95, y - 55); });
-  const parts = annex ? [[W / 2, y0 + h / 2 + 10]] : [[x0 + 420, y0 + h / 2 + 10], [W / 2, y0 + h / 2 + 10], [x0 + w - 420, y0 + h / 2 + 10]];
-  parts.forEach(([x, y], i) => { g.lineWidth = 5; g.beginPath(); g.moveTo(x, y - 55); g.lineTo(x + 50, y + 35); g.lineTo(x - 50, y + 35); g.closePath(); g.stroke(); font(52, true); g.fillText(`P${i + 1}`, x, y + 110); });
-  // front opening
-  font(56); g.fillText('פתח העבודה (חזית)', W / 2, y0 + h + 120); g.lineWidth = 6; g.beginPath(); g.moveTo(x0, y0 + h + 40); g.lineTo(x0 + w, y0 + h + 40); g.stroke();
-  // dimensions
-  if (num(d.WorkW)) { g.strokeStyle = '#1f4e9c'; g.fillStyle = '#1f4e9c'; g.lineWidth = 4; const yy = y0 - 70; g.beginPath(); g.moveTo(x0, yy); g.lineTo(x0 + w, yy); [x0, x0 + w].forEach(x => { g.moveTo(x - 25, yy + 25); g.lineTo(x + 25, yy - 25); }); g.stroke(); font(56); g.fillText(`${(+d.WorkW).toFixed(2)}`, W / 2, yy - 30); g.strokeStyle = '#000'; g.fillStyle = '#000'; }
-  // legend
-  const ly = 2050, bx = (x, y, ww, hh, t) => { g.lineWidth = 4; g.strokeRect(x, y, ww, hh); g.beginPath(); g.moveTo(x, y + 110); g.lineTo(x + ww, y + 110); g.stroke(); font(58, true); g.fillText(t, x + ww / 2, y + 78); };
-  bx(1560, ly, 1300, 820, 'מקרא'); bx(140, ly, 1340, 820, 'הערות');
-  g.textAlign = 'right'; font(50);
-  const leg = [['crosshair', `נקודת מדידת מהירות – ${pts.length} נקודות`], ['tri', `נקודת דגימת חלקיקים – ${parts.length}`], ['dash', 'גבול מסנן האספקה'], ['line', 'פתח העבודה']];
-  leg.forEach(([k, t], i) => { const y = ly + 210 + i * 150, x = 1700; g.lineWidth = 5; g.beginPath();
-    if (k === 'crosshair') { g.arc(x, y, 30, 0, 7); g.moveTo(x - 50, y); g.lineTo(x + 50, y); g.moveTo(x, y - 50); g.lineTo(x, y + 50); }
-    if (k === 'tri') { g.moveTo(x, y - 40); g.lineTo(x + 36, y + 25); g.lineTo(x - 36, y + 25); g.closePath(); }
-    if (k === 'dash') { g.setLineDash([20, 14]); g.moveTo(x - 60, y); g.lineTo(x + 60, y); }
-    if (k === 'line') { g.moveTo(x - 60, y); g.lineTo(x + 60, y); }
-    g.stroke(); g.setLineDash([]); g.fillText(t, 2800, y + 18); });
-  const notes = ['1. מידות במטרים; שרטוט סכמטי ללא קנה מידה.', '2. מדידת המהירות כ-150 מ"מ מפני המסנן.', `3. נקודות הדגימה לפי ISO 14644-1, טבלה A.1.`, `4. בדיקה תקופתית חוזרת עד ${my(d.ValidUntil)}.`];
-  notes.forEach((t, i) => g.fillText(t, 1420, ly + 220 + i * 140));
-  // title block
-  const ty = 3000; g.lineWidth = 5; g.strokeRect(140, ty, 2720, 400); g.textAlign = 'center';
-  font(64, true); g.fillText('PURE AIR PROJECTS', 2300, ty + 110); font(48); g.fillText('www.pure-air-projects.co.il', 2300, ty + 200);
-  g.fillText(`${title}${d.UnitNo ? ` · מס"ד ${d.UnitNo}` : ''}`, 970, ty + 110); font(42); g.fillText(`תאריך: ${dmy(d.TestDate)} · קנה מידה: ללא`, 970, ty + 210); g.fillText('גיליון 1 מתוך 1 · מהדורה 0', 970, ty + 290);
-  g.beginPath(); g.moveTo(1800, ty); g.lineTo(1800, ty + 400); g.stroke();
-  return new Promise(ok => c.toBlob(ok, 'image/png'));
-}
 
 export async function buildLaminar(job) {
   const d = job.Data || {};
@@ -64,7 +24,7 @@ export async function buildLaminar(job) {
   const part = d.PartDone === 'כן';
   const hasOp = annex && (num(d.po05) !== null || num(d.po50) !== null);
   const loc = [d.Building && `בניין ${d.Building}`, d.Floor && `קומה ${d.Floor}`, d.Room && `חדר ${d.Room}`].filter(Boolean).join(' · ') || d.City || '';
-  const media = typeof document === 'undefined' ? {} : { 'xl/media/image1.png': await drawMap(d, annex, title) };
+  const media = typeof document === 'undefined' ? {} : { 'xl/media/image1.png': await drawMap({ d, title, pts: Array.from({ length: 8 }, (_, i) => [Math.floor(i / 4), i % 4, i + 1]), cols: 4, parts: annex ? 1 : 3, inflow: 0, filter: `מסנן אספקה HEPA${d.sfW && d.sfL ? ` ${d.sfW}X${d.sfL}` : ''}`, front: 'פתח העבודה (חזית)', note2: 'מדידת המהירות כ-150 מ"מ מפני המסנן.' }) };
 
   return fillTemplate('/templates/bsc-annex1.xlsx', (s, b, ctx) => {
     const P0 = findRow(s, 'תוצאות הבדיקה') - 1;
