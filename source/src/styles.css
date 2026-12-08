@@ -46,7 +46,7 @@ input.f:focus,select.f:focus,textarea.f:focus{outline:2px solid #9cc3ef;border-c
 .stencil{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;cursor:pointer;font-size:14px;background:#fff}
 .stencil:hover{border-color:var(--b);background:var(--b2)}
 .loading{display:flex;align-items:center;justify-content:center;height:100vh;font-size:20px;color:var(--mut)}
-@media (max-width:900px){.side{width:64px;padding:10px 6px}.side .logo,.side .soon,.nav a span.txt{display:none}.nav a{justify-content:center}.main{padding:14px}}
+@media (max-width:900px){.layout{flex-direction:column}.side{width:auto;height:auto;position:sticky;top:0;z-index:20;padding:6px 8px}.side .logo,.side .soon{display:none}.nav{display:flex;flex-direction:row;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch}.nav a{flex:0 0 auto;white-space:nowrap;padding:8px 12px}.nav a span.txt{display:inline}.nav a:has(.soon){display:none}.main{padding:14px}}
 
 /* Quote document — one A4 page, black & white friendly */
 .doc{background:#fff;width:210mm;min-height:297mm;margin:0 auto;padding:14mm 14mm 12mm;color:#000;font-size:12.5px;box-shadow:0 10px 30px rgba(15,30,51,.12)}
@@ -128,3 +128,13 @@ input.f:focus,select.f:focus,textarea.f:focus{outline:2px solid #9cc3ef;border-c
 .sch-job{background:var(--b2);border-inline-start:4px solid var(--b);border-radius:8px;padding:6px 8px;margin-bottom:6px;cursor:grab;font-size:13px}
 .sch-job small{display:block;color:var(--mut)}
 .sch-pool{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.sch-pool .sch-job{min-width:180px}
+
+/* Phone: nothing may push the page sideways – wide tables scroll inside their card */
+@media (max-width:700px){
+  .main{padding:10px;overflow-x:hidden}
+  .card{overflow-x:auto;padding:12px}
+  .grid{grid-template-columns:1fr!important}
+  table.t{min-width:560px}
+  .top h1{font-size:22px;width:100%}
+  .row{flex-wrap:wrap}
+}
