@@ -13,11 +13,13 @@ import { buildHood, hoodFileName, hoodProblem } from '../reports/hood.js';
 import { buildCleanroom, cleanroomFileName, cleanroomProblem } from '../reports/cleanroom.js';
 import { buildLaminar, laminarFileName, laminarProblem } from '../reports/laminar.js';
 import { buildAC, acFileName, acProblem } from '../reports/ac.js';
+import { buildGB, gbFileName, gbProblem } from '../reports/gb.js';
+import FormGB, { evaluateGB, KEEP_GB } from '../forms/FormGB.jsx';
 import FormAC, { evaluateAC, KEEP_AC } from '../forms/FormAC.jsx';
 import { download } from '../reports/excel.js';
 
 // Company Excel report per form (more forms get templates step by step)
-const REPORTS = { '10-01': { build: buildBsc, name: bscFileName, problem: bscProblem }, '11-01': { build: buildHood, name: hoodFileName, problem: hoodProblem }, '08-01': { build: buildCleanroom, name: cleanroomFileName, problem: cleanroomProblem }, '09-01': { build: buildLaminar, name: laminarFileName, problem: laminarProblem }, 'AC': { build: buildAC, name: acFileName, problem: acProblem } };
+const REPORTS = { '10-01': { build: buildBsc, name: bscFileName, problem: bscProblem }, '11-01': { build: buildHood, name: hoodFileName, problem: hoodProblem }, '08-01': { build: buildCleanroom, name: cleanroomFileName, problem: cleanroomProblem }, '09-01': { build: buildLaminar, name: laminarFileName, problem: laminarProblem }, 'AC': { build: buildAC, name: acFileName, problem: acProblem }, 'GB': { build: buildGB, name: gbFileName, problem: gbProblem } };
 const ST = s => (s === 'ממתין לאישור' ? 'ממתין להפקה' : s || 'טיוטה');
 const STEPS = ['טיוטה', 'ממתין להפקה', 'ממתין ל-QA', 'אושר'];
 const stCls = s => ({ 'ממתין להפקה': 'po', 'ממתין ל-QA': 'pb', 'אושר': 'pg' }[ST(s)] || 'pn');
@@ -30,6 +32,7 @@ export const FORMS = {
   '10-01': { title: 'מנדף ביולוגי', short: 'מנדף ביולוגי', C: Form1001, ev: evaluate1001, keep: KEEP1001, check: testCheck, test: true },
   '11-01': { title: 'מנדף כימי / פחם פעיל / עמדת שאיבה / זרוע יניקה', short: 'מנדף כימי', C: Form1101, ev: evaluate1101, keep: KEEP1101, check: testCheck, test: true },
   'AC': { title: 'חדר בבית חולים – נוהל AC-01', short: 'בית חולים AC-01', C: FormAC, ev: evaluateAC, keep: KEEP_AC, check: testCheck, test: true },
+  'GB': { title: 'תא כפפות / איזולטור סגור', short: 'תא כפפות', C: FormGB, ev: evaluateGB, keep: KEEP_GB, check: testCheck, test: true },
   '12-01': { title: 'ביצוע חיטוי במי חמצן', short: 'חיטוי במי חמצן', C: Form1201, keep: [], check: d => (!d.ApproverSig ? 'חסרה חתימת המאשר' : null) },
   '14-01': { title: 'אישור ביצוע עבודה', short: 'אישור ביצוע עבודה', C: Form1401, keep: [], check: d => (!d.ClientSig ? 'חסרה חתימת הלקוח' : null) },
 };
