@@ -16,7 +16,7 @@ export function evaluate1001(d) {
   const sAvg = avg(sp);
   const filled = sp.filter(x => String(x ?? '').trim() !== '');
   // EN 12469: average within range. Annex 1 (Grade A): every point within range.
-  const supplyOk = sAvg === null ? null : d.SupplyReq === 'ANNEX' ? (filled.length === n && filled.every(x => +x >= req[0] && +x <= req[1])) : sAvg >= req[0] && sAvg <= req[1];
+  const supplyOk = sAvg === null ? null : d.SupplyReq === 'ANNEX' ? (filled.length === n && filled.every(x => +x >= req[0] && +x <= req[1])) : sAvg >= req[0] && sAvg <= req[1] && filled.every(x => +x >= sAvg * 0.8 && +x <= sAvg * 1.2);
   const iAvg = avg([0, 1, 2, 3].map(i => d['iv' + i]));
   const inflowOk = iAvg === null ? null : iAvg >= 0.4;
   const hepa = ['Sup', 'Exh'].map(k => (String(d['hepa' + k + 'Pen'] ?? '').trim() === '' ? null : +d['hepa' + k + 'Pen'] <= 0.01));
@@ -58,7 +58,7 @@ export default function Form1001({ d, set }) {
         <div className="ff-pts" style={{ gridTemplateColumns: `repeat(${E.n / 2}, 1fr)` }}>
           {Array.from({ length: E.n }, (_, i) => { const idx = (i % (E.n / 2)) * 2 + Math.floor(i / (E.n / 2)); return <label key={idx} className="ff-pt"><small>{idx + 1}</small><input className="f v" inputMode="decimal" value={d['sv' + idx] || ''} onChange={e => set('sv' + idx, e.target.value)} /></label>; })}
         </div>
-        <div className="ff-res">ממוצע: <b>{fmt(E.sAvg)}</b> m/s · דרישה: {E.req[2]} {d.SupplyReq === 'ANNEX' ? '(בכל נקודה)' : '(ממוצע)'} <Result ok={E.supplyOk} /></div>
+        <div className="ff-res">ממוצע: <b>{fmt(E.sAvg)}</b> m/s · דרישה: {E.req[2]} {d.SupplyReq === 'ANNEX' ? '(בכל נקודה)' : '(ממוצע; כל נקודה עד 20% מהממוצע)'} <Result ok={E.supplyOk} /></div>
       </Section>
 
       <Section n="4" title="מהירות זרימת אוויר חזיתית (יניקה) (m/s)" note="מדידה ישירה בפתח העבודה">
