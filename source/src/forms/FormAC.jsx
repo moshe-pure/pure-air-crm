@@ -40,7 +40,7 @@ export const FREQ = { annual: 'שנתית', semi: 'חצי שנתית', pre: 'ל�
 export const freqText = R => (!R ? '' : R.freq ? `ולידציה ${FREQ[R.freq]}${R.freq === 'pre' ? ' (הנוהל אינו מחייב בדיקה שנתית)' : ''}` : 'הנוהל אינו מחייב ולידציה לחדר זה');
 export const pressText = p => (!p ? 'N/A' : `${p.sign > 0 ? 'חיובי' : p.sign < 0 ? 'שלילי' : 'מאוזן'}${p.min != null ? ` ${p.min}-${p.max} Pa` : ''}`);
 export const zoneText = z => (!z ? '' : z.min != null ? `${z.min}-${z.max} m/s` : `≤ ${z.max} m/s`);
-export const KEEP_AC = ['AcRoom', 'RoomName', 'RW', 'RL', 'RH', 'RArea', 'DiffCount', 'DiffDim', 'RetDim', 'RetQty', 'OaMethod', 'Adjacent', 'Instrument', 'DrawingFinal'];
+export const KEEP_AC = ['AcRoom', 'RoomName', 'RW', 'RL', 'RH', 'RArea', 'DiffCount', 'DiffDim', 'RetDim', 'RetQty', 'OaMethod', 'Adjacent', 'AnteArea', 'Instrument', 'DrawingFinal'];
 
 const num = v => (String(v ?? '').trim() === '' || isNaN(+v) ? null : +v);
 export const ISO_L = { 5: { '0.5': 3520, '5.0': null }, 6: { '0.5': 35200, '5.0': 293 }, 7: { '0.5': 352000, '5.0': 2930 }, 8: { '0.5': 3520000, '5.0': 29300 }, 9: { '0.5': 35200000, '5.0': 293000 } };
@@ -81,8 +81,13 @@ export function evaluateAC(d) {
   const o05 = num(d.Op05), o50 = num(d.Op50);
   const LO = R?.isoOp ? ISO_L[R.isoOp] : null;
   const opOk = LO && o05 !== null ? o05 <= LO['0.5'] && (o50 === null || o50 <= LO['5.0']) : null;
+  // anteroom: a room in its own right – points by its own area (ISO 14644-1 table A.1), numbered from 1
+  const anteArea = num(d.AnteArea), NA = R?.p2 ? (samplePoints(anteArea) ?? 0) : 0;
+  const b05 = [], b50 = [];
+  for (let i = 0; i < NA; i++) { const x = num(d['qa' + i]), y = num(d['qb' + i]); if (x !== null) b05.push(x); if (y !== null) b50.push(y); }
+  const gotA = b05.length ? achievedClass(b05, b50) : null;
   const parts = [pressOk, press2Ok, achOk, oaOk, rhOk, vDiffOk, zoneOk, partOk, opOk].filter(x => x !== null);
-  return { R, area, vol, n, total, ach, oach, pressOk, press2Ok, achOk, oaOk, rhOk, vMax, vDiffOk, zoneOk, NP, a05, a50, m05: mean(a05), m50: mean(a50), got, L, partOk, LO, opOk, overall: parts.length ? parts.every(Boolean) : null };
+  return { R, area, vol, n, total, ach, oach, pressOk, press2Ok, achOk, oaOk, rhOk, vMax, vDiffOk, zoneOk, NP, a05, a50, m05: mean(a05), m50: mean(a50), got, L, partOk, LO, opOk, anteArea, NA, b05, b50, gotA, overall: parts.length ? parts.every(Boolean) : null };
 }
 
 const Req = ({ R }) => {
@@ -178,6 +183,15 @@ export default function FormAC({ d, set }) {
           <F label="בתריס האוויר החוזר ≥5.0" inputMode="numeric" value={d.RetP50} onChange={v => set('RetP50', v)} />
           {R?.isoOp && <><F label={`מצב עבודה – מרבי ≥0.5 (ISO ${R.isoOp})`} inputMode="numeric" value={d.Op05} onChange={v => set('Op05', v)} /><F label="מצב עבודה – מרבי ≥5.0" inputMode="numeric" value={d.Op50} onChange={v => set('Op50', v)} /><div className="ff-f"><span>מצב עבודה</span><Result ok={E.opOk} /></div></>}
         </div>
+        {R?.p2 && <div style={{ marginTop: 12 }}>
+          <div className="ff-grid" style={{ marginBottom: 8 }}><F label="שטח המבואה (מ״ר) – הנקודות לפי שטחה" inputMode="decimal" value={d.AnteArea} onChange={v => set('AnteArea', v)} /><div className="ff-f"><span>נקודות במבואה</span><b>{E.NA || '—'}</b></div><div className="ff-f"><span>המבואה עומדת ב</span><b>{E.gotA ? `ISO ${E.gotA}` : '—'}</b></div></div>
+          {E.NA > 0 && <div className="ff-pts" style={{ gridTemplateColumns: 'repeat(2,1fr)' }}>
+            {Array.from({ length: E.NA }, (_, i) => <div key={i} className="ff-pt" style={{ display: 'flex', gap: 6, alignItems: 'end' }}>
+              <label style={{ flex: 1 }}><small>מבואה – נקודה {i + 1} · ≥0.5</small><input className="f" inputMode="numeric" value={d['qa' + i] || ''} onChange={e => set('qa' + i, e.target.value)} /></label>
+              <label style={{ flex: 1 }}><small>≥5.0</small><input className="f" inputMode="numeric" value={d['qb' + i] || ''} onChange={e => set('qb' + i, e.target.value)} /></label>
+            </div>)}
+          </div>}
+        </div>}
         <div className="ff-res">ממוצע: <b>{E.m05 === null ? '—' : Math.round(E.m05).toLocaleString('en-US')}</b> / <b>{E.m50 === null ? '—' : Math.round(E.m50).toLocaleString('en-US')}</b> למ״ק ({E.m05 === null ? '—' : Math.round(E.m05 / FT3).toLocaleString('en-US')} / {E.m50 === null ? '—' : Math.round(E.m50 / FT3).toLocaleString('en-US')} לרגל מעוקב) · החדר עומד ב: <b>{E.got ? `ISO ${E.got}` : '—'}</b> {R?.iso && <Result ok={E.partOk} />}</div>
       </Section>}
 
