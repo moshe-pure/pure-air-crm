@@ -104,9 +104,9 @@ export function ConclusionSection({ n, d, set, suggested, word = 'המכשיר' 
     <Section n={n} title="מסקנה">
       {suggested !== null && <div className={'banner'} style={suggested ? { background: 'var(--g2)', color: 'var(--g)' } : { background: 'var(--r2)', color: 'var(--r)' }}>לפי התוצאות שהוזנו: {suggested ? `${word} עומד בדרישות` : `${word} אינו עומד בדרישות`}</div>}
       <Choice options={[['שמיש', `${word} שמיש`], ['אינו שמיש', `${word} אינו שמיש`]]} value={d.Conclusion} onChange={v => { set('Conclusion', v); set('ConcManual', true); }} />
-      {d.Grade === 'A' && <div className="muted" style={{ marginTop: 8 }}>Grade A – בדיקה פעמיים בשנה, התוקף לחצי שנה.</div>}
+      {/[AB]/.test(d.Grade || '') && <div className="muted" style={{ marginTop: 8 }}>Grade {d.Grade} – הסמכה חוזרת לפחות אחת ל-6 חודשים (Annex 1, סעיף 4.32), התוקף לחצי שנה.</div>}
       <div className="ff-grid" style={{ marginTop: 10 }}>
-        <F label="תאריך הבדיקה" type="date" value={d.TestDate} onChange={v => { set('TestDate', v); set('ValidUntil', d.Grade === 'A' ? addMonths(v, 6) : addYear(v)); }} />
+        <F label="תאריך הבדיקה" type="date" value={d.TestDate} onChange={v => { set('TestDate', v); set('ValidUntil', /^[AB]$/.test(d.Grade || '') ? addMonths(v, 6) : addYear(v)); }} />
         <F label="בתוקף עד" type="date" value={d.ValidUntil} onChange={v => set('ValidUntil', v)} />
       </div>
       <label className="ff-f" style={{ marginTop: 10 }}><span>הערות / המלצות</span><textarea className="f" rows={3} value={d.Notes || ''} onChange={e => set('Notes', e.target.value)} /></label>
@@ -136,17 +136,17 @@ const A1 = [[2, 1], [4, 2], [6, 3], [8, 4], [10, 5], [24, 6], [28, 7], [32, 8], 
 export const samplePoints = area => { if (!area || area <= 0) return null; const r = A1.find(([a]) => area <= a); return r ? r[1] : Math.ceil(27 * (area / 1000)); };
 
 // Photo from the tablet camera, shrunk before saving
-export function Photo({ label, value, onChange }) {
+export function Photo({ label, value, onChange, max = 1400, png = false, camera = true }) {
   const pick = e => {
     const f = e.target.files?.[0]; if (!f) return;
-    const img = new Image(); img.onload = () => { const k = Math.min(1, 1400 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); onChange(c.toDataURL('image/jpeg', 0.72)); URL.revokeObjectURL(img.src); };
+    const img = new Image(); img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); onChange(png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.72)); URL.revokeObjectURL(img.src); };
     img.src = URL.createObjectURL(f);
   };
   return (
     <div className="ff-f">
       <span>{label}</span>
       {value && <img src={value} alt="" style={{ maxWidth: '100%', border: '1px solid var(--line)', borderRadius: 10 }} />}
-      <div className="row noprint" style={{ gap: 8 }}><label className="btn w" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>{value ? 'החלפת תמונה' : '📷 צילום / בחירת תמונה'}<input type="file" accept="image/*" capture="environment" hidden onChange={pick} /></label>{value && <button type="button" className="btn r" onClick={() => onChange('')}>הסרה</button>}</div>
+      <div className="row noprint" style={{ gap: 8 }}><label className="btn w" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>{value ? 'החלפת תמונה' : '📷 צילום / בחירת תמונה'}<input type="file" accept="image/*" capture={camera ? 'environment' : undefined} hidden onChange={pick} /></label>{value && <button type="button" className="btn r" onClick={() => onChange('')}>הסרה</button>}</div>
     </div>
   );
 }
