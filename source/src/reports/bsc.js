@@ -1,5 +1,6 @@
 // Form 10-01 → company report "מנדף ביולוגי – EN 12469" (template: דוח לדוגמה - מנדף ביולוגי - EN 12469.xlsx)
 import { fillTemplate, dmy, my } from './excel.js';
+import { buildBscAnnex } from './bscannex.js';
 
 const ok = v => (v === 'תקין' ? 1 : v === 'לא תקין' ? -1 : '');
 const NA = v => (v === undefined || v === null || String(v).trim() === '' ? 'N/A' : v);
@@ -9,7 +10,6 @@ const PTS = ['B', 'D', 'F', 'H'];
 
 export function bscProblem(job) {
   const d = job.Data || {};
-  if (d.SupplyReq === 'ANNEX') return 'דוח לפי EU GMP Annex 1 (Grade A) – יתווסף בשלב הבא. כרגע יש תבנית EN 12469.';
   if (!d.Conclusion) return 'חסרה מסקנה בטופס';
   return null;
 }
@@ -21,6 +21,7 @@ export function bscFileName(job) {
 
 export function buildBsc(job) {
   const d = job.Data || {};
+  if (d.SupplyReq === 'ANNEX') return buildBscAnnex(job);
   const n = d.Width === '1.5' ? 10 : d.Width === '1.8' ? 12 : 6;
   const pts = Array.from({ length: n }, (_, i) => blank(d['sv' + i]));
   const place = [...pts, ...Array(Math.max(0, (n > 8 ? 12 : 8) - n)).fill('N/A')];

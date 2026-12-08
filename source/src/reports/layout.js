@@ -123,3 +123,19 @@ export function overall(tplFormula, cells) {
   if (!cells.length) return `IF(TRUE,${m[3]})`;
   return `IF(COUNT(${cells.join(',')})<${cells.length},${m[1]},IF(${cells.map(c => `COUNTIF(${c},-1)`).join('+')}>0,${m[2]},${m[3]}))`;
 }
+
+// Helpers for building result blocks from the template's own tables
+export function kit(s, P, P0) {
+  const unesc = x => x.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const t = text => { const r = findRow(s, text, P0); if (!r) throw new Error('תבנית: חסר ' + text); return r; };
+  const isSp = r => P[r] && P[r].ht > 3.5 && P[r].ht <= 9.5;
+  // title, gap, header, data rows…, tail rows up to the 9pt spacer
+  const table = text => { const r = t(text); let e = r + 3; while (P[e + 1] && P[e + 1].ht > 9.5) e++; let sp = e + 1; while (P[sp] && !isSp(sp)) sp++; return { t: r, data: r + 3, last: e, head: [r, r + 1, r + 2], tail: Array.from({ length: sp - e }, (_, k) => e + 1 + k) }; };
+  const copyText = (p, r) => [...P[p].xml.matchAll(/<c r="([A-Z]+)\d+"[^>]*><is><t[^>]*>([\s\S]*?)<\/t>/g)].forEach(m => s.text(m[1] + r, unesc(m[2])));
+  const withText = blk => { blk.rows.forEach(x => { if (!x.fill) x.fill = r => copyText(x.p, r); x.refill = x.fill; }); return blk; };
+  const rows = (tb, list) => withText({ head: 3, rows: [...tb.head.map(p => ({ p })), ...list.map(f => (typeof f === 'function' ? { p: tb.data, fill: f } : { p: tb.data + (f.o || 0), fill: f.f })), ...tb.tail.map(p => ({ p }))] });
+  const spAfter = tt => { let r = tt + 2; while (P[r] && !isSp(r)) r++; return r; };
+  const simple = (tt, lines) => withText({ head: 0, rows: [{ p: tt }, { p: tt + 1 }, ...lines, { p: spAfter(tt) }] });
+  const at = {}; const keep = (k, r) => { (at[k] = at[k] || []).push(r); };
+  return { t, table, copyText, withText, rows, simple, at, keep };
+}
