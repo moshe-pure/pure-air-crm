@@ -60,12 +60,13 @@ function prefill(db, clientId, unitId) {
   return { Client: c.Title || '', Address: c.Address || '', City: c.City || '', Phone: p.Phone || c.Phone || '', Email: p.Email || c.Email || '', Contact: p.Title || '', Dept: u.Dept || '', Building: u.Building || '', Floor: u.Floor || '', Room: u.Room || '', UnitNo: u.Serial || u.Title || '', ClientNo: u.ClientNo || '', Model: u.Model || '', Maker: u.Maker || '' };
 }
 
-export function ReportEditor({ id, form }) {
+export function ReportEditor({ id, form, clientId, unitId, jobId }) {
   const { db, add, update, remove, user, toast } = useStore();
   const ex = id ? db.jobs.find(j => j.id === id) : null;
-  const [job, setJob] = useState(() => ex || { Type: 'fieldform', FormType: form || '10-01', ClientId: '', UnitId: '', Status: 'טיוטה', Data: { ...(form === 'WO' ? { WoNo: String(1000 + db.jobs.filter(j => j.FormType === 'WO').length + 1), ExecDate: today() } : {}), ...(form === '14-01' ? { ExecDate: today() } : {}), TestDate: today(), ValidUntil: addYear(today()), TechName: mySig().name || user?.name || '', TechSig: mySig().sig || '' } });
+  const [job, setJob] = useState(() => ex || { Type: 'fieldform', FormType: form || '10-01', ClientId: clientId || '', UnitId: unitId || '', JobId: jobId || '', Status: 'טיוטה', Data: { ...(clientId ? prefill(db, clientId, unitId) : {}), ...(form === 'WO' ? { WoNo: String(1000 + db.jobs.filter(j => j.FormType === 'WO').length + 1), ExecDate: today() } : {}), ...(form === '14-01' ? { ExecDate: today() } : {}), TestDate: today(), ValidUntil: addYear(today()), TechName: mySig().name || user?.name || '', TechSig: mySig().sig || '' } });
   const [saved, setSaved] = useState(true);
   const [copied, setCopied] = useState('');
+  useEffect(() => { if (!ex && clientId && unitId) pick(clientId, unitId); }, []); // eslint-disable-line
   const timer = useRef(null);
   const F = FORMS[job.FormType];
   const d = job.Data || {};
@@ -108,6 +109,7 @@ export function ReportEditor({ id, form }) {
     if (!rec.ClientId) { toast('יש לבחור לקוח'); return; }
     if (ex) { await update('jobs', ex.id, rec); setJob(j => ({ ...j, ...extra })); setSaved(true); }
     else { const n = await add('jobs', rec); location.hash = '#/reports/' + n.id; }
+    if (rec.JobId && extra.Status && extra.Status !== 'טיוטה') { const w = db.jobs.find(j => j.id === rec.JobId); if (w && ['ממתינה לשיבוץ', 'משובצת'].includes(w.Status)) await update('jobs', w.id, { Status: 'בביצוע' }); }
   };
   const finish = async () => {
     const err = F.check(d); if (err) { toast(err); return; }
@@ -134,6 +136,7 @@ export function ReportEditor({ id, form }) {
       )}
       {copied && <div className="banner noprint">נתוני המכשיר הועתקו מהבדיקה הקודמת ({copied}). נשאר רק למדוד.</div>}
       {ex && ST(job.Status) !== 'טיוטה' && <Approval job={job} setJob={setJob} saveNow={saveNow} F={F} />}
+      {job.JobId && db.jobs.some(j => j.id === job.JobId) && <div className="noprint" style={{ marginBottom: 8 }}><a className="btn sm w" href={'#/jobs/' + job.JobId}>← חזרה לעבודה</a></div>}
       {job.ReturnNote && ST(job.Status) === 'טיוטה' && <div className="banner noprint" style={{ background: 'var(--r2)', color: 'var(--r)' }}>הוחזר לתיקון: {job.ReturnNote}</div>}
       <F.C d={d} set={set} db={db} job={job} />
       {ex && <div className="noprint" style={{ marginTop: 16 }}><button className="btn r" onClick={async () => { if (await ask('למחוק את הטופס?')) { await remove('jobs', ex.id); location.hash = '#/reports'; } }}>מחיקת הטופס</button></div>}

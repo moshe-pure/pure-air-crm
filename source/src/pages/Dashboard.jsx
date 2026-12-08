@@ -1,6 +1,7 @@
 import { useStore } from '../store.jsx';
 import { validity, daysTo, clientName, fmtDate, statusCls } from '../lib/util.js';
 import { totals, ils } from '../lib/stencils.js';
+import { TodayJobs } from './Jobs.jsx';
 
 export default function Dashboard() {
   const { db } = useStore();
@@ -23,6 +24,7 @@ export default function Dashboard() {
         {K.map(k => <div className="card" key={k[0]}><div className="k">{k[0]}</div><div className="v">{k[1]}</div><span className={'pill ' + k[3]}>{k[2]}</span></div>)}
       </div>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(380px,1fr))', marginTop: 14 }}>
+        <TodayJobs />
         <div className="card"><b>תוקפים קרובים</b>
           {expiring.length ? <table className="t"><tbody>{expiring.slice(0, 8).map(u => { const v = validity(u); return <tr key={u.id} className="click" onClick={() => (location.hash = '#/clients/' + u.ClientId)}><td>{clientName(db, u.ClientId)}</td><td>{u.Title}</td><td className="ltr">{fmtDate(u.ValidUntil)}</td><td><span className={'pill ' + v.cls}>{v.label}</span></td></tr>; })}</tbody></table> : <div className="empty">אין תוקפים קרובים</div>}
         </div>
