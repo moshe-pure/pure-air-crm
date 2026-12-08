@@ -11,10 +11,11 @@ import { addYear, addMonths } from '../forms/common.jsx';
 import { buildBsc, bscFileName, bscProblem } from '../reports/bsc.js';
 import { buildHood, hoodFileName, hoodProblem } from '../reports/hood.js';
 import { buildCleanroom, cleanroomFileName, cleanroomProblem } from '../reports/cleanroom.js';
+import { buildLaminar, laminarFileName, laminarProblem } from '../reports/laminar.js';
 import { download } from '../reports/excel.js';
 
 // Company Excel report per form (more forms get templates step by step)
-const REPORTS = { '10-01': { build: buildBsc, name: bscFileName, problem: bscProblem }, '11-01': { build: buildHood, name: hoodFileName, problem: hoodProblem }, '08-01': { build: buildCleanroom, name: cleanroomFileName, problem: cleanroomProblem } };
+const REPORTS = { '10-01': { build: buildBsc, name: bscFileName, problem: bscProblem }, '11-01': { build: buildHood, name: hoodFileName, problem: hoodProblem }, '08-01': { build: buildCleanroom, name: cleanroomFileName, problem: cleanroomProblem }, '09-01': { build: buildLaminar, name: laminarFileName, problem: laminarProblem } };
 const ST = s => (s === 'ממתין לאישור' ? 'ממתין להפקה' : s || 'טיוטה');
 const STEPS = ['טיוטה', 'ממתין להפקה', 'ממתין ל-QA', 'אושר'];
 const stCls = s => ({ 'ממתין להפקה': 'po', 'ממתין ל-QA': 'pb', 'אושר': 'pg' }[ST(s)] || 'pn');
