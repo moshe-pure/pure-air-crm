@@ -58,7 +58,7 @@ export function setBoxes(xml, map) {
   });
 }
 
-export async function fillTemplate(url, fn) {
+export async function fillTemplate(url, fn, media = {}) {
   const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error('תבנית הדוח לא נמצאה');
   const zip = await JSZip.loadAsync(await res.arrayBuffer());
@@ -69,7 +69,14 @@ export async function fillTemplate(url, fn) {
   fn(sh, boxes);
   zip.file(sp, sh.x, { createFolders: false });
   if (drawing) zip.file(dp, setBoxes(drawing, boxes), { createFolders: false });
-  Object.keys(zip.files).forEach(k => { if (zip.files[k].dir) zip.remove(k); });
+  for (const [part, src] of Object.entries(media)) { const r = await fetch(src, { cache: 'no-store' }); if (!r.ok) throw new Error('תמונה חסרה: ' + src); zip.file(part, await r.arrayBuffer(), { createFolders: false }); }
+  // a stale calculation chain makes Excel ask to repair the file
+  if (zip.file('xl/calcChain.xml')) {
+    zip.remove('xl/calcChain.xml');
+    const ct = await zip.file('[Content_Types].xml').async('string'); zip.file('[Content_Types].xml', ct.replace(/<Override PartName="\/xl\/calcChain.xml"[^>]*\/>/, ''), { createFolders: false });
+    const wr = await zip.file('xl/_rels/workbook.xml.rels').async('string'); zip.file('xl/_rels/workbook.xml.rels', wr.replace(/<Relationship [^>]*calcChain[^>]*\/>/, ''), { createFolders: false });
+  }
+  Object.keys(zip.files).forEach(k => { if (zip.files[k] && zip.files[k].dir) delete zip.files[k]; }); // drop folder entries only (zip.remove would delete their contents)
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 

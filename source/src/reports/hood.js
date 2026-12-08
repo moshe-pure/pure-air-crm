@@ -1,17 +1,17 @@
 // Form 11-01 → company report: chemical hood (ת"י 1839) or activated-carbon hood (NF X 15-211)
 import { fillTemplate } from './excel.js';
 import { cover, boxes, ok, NA, blank, worst, recommendation, fileName } from './common.js';
+import { buildArm } from './arm.js';
 
 const COLS = ['C', 'D', 'E', 'F', 'G']; // A, C, H, M, O = form points 1..5 (4 corners + centre)
 const isCarbon = d => d.DevType === 'מנדף פחם פעיל';
 
 export function hoodProblem(job) {
   const d = job.Data || {};
-  if (d.DevType === 'עמדת שאיבה' || d.DevType === 'זרוע יניקה') return 'דוח לעמדת שאיבה / זרוע יניקה – יתווסף בשלב הבא. כרגע יש תבניות למנדף כימי ולמנדף פחם פעיל.';
   if (!d.Conclusion) return 'חסרה מסקנה בטופס';
   return null;
 }
-export const hoodFileName = job => fileName(isCarbon(job.Data || {}) ? 'דוח מנדף פחם פעיל' : 'דוח מנדף כימי', job.Data || {});
+export const hoodFileName = job => { const d = job.Data || {}; return fileName(d.DevType === 'זרוע יניקה' ? 'דוח זרוע יניקה' : d.DevType === 'עמדת שאיבה' ? 'דוח עמדת שאיבה' : isCarbon(d) ? 'דוח מנדף פחם פעיל' : 'דוח מנדף כימי', d); };
 
 const ctl = d => (d.Control === 'אין בקרה' ? 'אין בקרה' : d.Control ? `אלקטרוני – ${d.Control}` : 'N/A');
 const speed = d => (d.SpeedA && d.SpeedB ? `${d.SpeedA} מתוך ${d.SpeedB}` : 'N/A');
@@ -21,6 +21,7 @@ const notes = d => [d.Notes, filtersNote(d)].filter(Boolean).join(' · ') || 'N/
 
 export function buildHood(job) {
   const d = job.Data || {};
+  if (d.DevType === 'עמדת שאיבה' || d.DevType === 'זרוע יניקה') return buildArm(job, notes);
   if (isCarbon(d)) {
     return fillTemplate('/templates/carbon-nfx15211.xlsx', (s, b) => {
       cover(s, job);
