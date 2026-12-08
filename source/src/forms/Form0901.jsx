@@ -1,11 +1,11 @@
 // טופס 09-01 — יחידה למינרית (same sections as the paper form, version 2.0)
-import { Section, F, Choice, Result, CheckList, DetailsSection, ConclusionSection, avg, fmt } from './common.jsx';
+import { Section, F, Choice, Result, CheckList, DetailsSection, ConclusionSection, GRADE_LIMITS, avg, fmt } from './common.jsx';
 
-export const KEEP0901 = ['SpeedA', 'SpeedB', 'Gauge', 'GaugeUnit', 'HepaSku', 'pfSku', 'pfW', 'pfL', 'pfQty', 'pfEff', 'sfSku', 'sfW', 'sfL', 'sfQty', 'sfEff', 'SupplyReq', 'PartDone', 'IsoClass', 'Grade', 'PartState'];
+export const KEEP0901 = ['SpeedA', 'SpeedB', 'Gauge', 'GaugeUnit', 'HepaSku', 'pfSku', 'pfW', 'pfL', 'pfQty', 'pfEff', 'sfSku', 'sfW', 'sfL', 'sfQty', 'sfEff', 'SupplyReq', 'PartDone', 'IsoClass', 'Grade', 'PartState', 'WorkW', 'WorkD', 'WorkH'];
 const REQ = { ANNEX: [0.36, 0.54, '0.36–0.54 · ANNEX 1'], ISO: [0.25, 0.5, '0.25–0.50 · ISO 14644'] };
 const PART = { ISO5: { '0.3': 10200, '0.5': 3520 }, A: { '0.3': null, '0.5': 3520 } };
 const GENERAL = ['שלמות היחידה', 'מפוחים', 'מסננים', 'יציבות', 'מנגנון התראה'];
-const SMOKE = ['ברוחב היחידה בגובה 15 ס"מ', 'מאחורי מסך חזיתי בגובה 15 ס"מ', 'כל קצות הפתח החזיתי', 'מאחורי המסך החזיתי'];
+export const SMOKE0901 = ['ברוחב היחידה בגובה 15 ס"מ', 'מאחורי מסך חזיתי בגובה 15 ס"מ', 'כל קצות הפתח החזיתי', 'מאחורי המסך החזיתי'];
 
 export function evaluate0901(d) {
   const req = REQ[d.SupplyReq || 'ISO'];
@@ -15,12 +15,16 @@ export function evaluate0901(d) {
   const supplyOk = a === null ? null : d.SupplyReq === 'ANNEX' ? filled.every(x => +x >= req[0] && +x <= req[1]) : a >= req[0] && a <= req[1];
   const hepaOk = String(d.HepaPen ?? '').trim() === '' ? null : +d.HepaPen <= 0.01;
   let partOk = null;
-  if (d.PartDone === 'כן') {
+  if (d.SupplyReq === 'ANNEX' && d.PartDone === 'כן') {
+    const A = GRADE_LIMITS.A, v = [];
+    [['pr', A.rest], ['po', A.op]].forEach(([k, L]) => ['05', '50'].forEach(sz => { const x = d[k + sz]; if (String(x ?? '').trim() !== '') v.push(+x <= L[sz === '05' ? '0.5' : '5.0']); }));
+    partOk = v.length ? v.every(Boolean) : null;
+  } else if (d.PartDone === 'כן') {
     const L = d.Grade === 'A' ? PART.A : PART.ISO5; const v = [];
     ['0.3', '0.5'].forEach(s => { if (L[s] === null) return; [0, 1, 2].forEach(p => { const x = d[`p${s}_${p}`]; if (String(x ?? '').trim() !== '') v.push(+x <= L[s]); }); });
     partOk = v.length ? v.every(Boolean) : null;
   }
-  const checks = [...GENERAL.map((_, i) => d['g' + i]), ...SMOKE.map((_, i) => d['s' + i])].filter(Boolean);
+  const checks = [...GENERAL.map((_, i) => d['g' + i]), ...SMOKE0901.map((_, i) => d['s' + i])].filter(Boolean);
   const parts = [supplyOk, hepaOk, partOk].filter(x => x !== null);
   return { req, a, supplyOk, hepaOk, partOk, overall: parts.length ? parts.every(Boolean) && !checks.includes('לא תקין') : null };
 }
@@ -46,7 +50,8 @@ export default function Form0901({ d, set }) {
       </Section>
 
       <Section n="3" title="מהירות זרימת אוויר – מסנן אספקה (m/s)">
-        <div className="ff-f" style={{ marginBottom: 10 }}><span>דרישה</span><Choice options={[['ISO', 'ISO 14644 · 0.25–0.50'], ['ANNEX', 'ANNEX 1 · 0.36–0.54']]} value={d.SupplyReq || 'ISO'} onChange={v => set('SupplyReq', v || 'ISO')} /></div>
+        <div className="ff-f" style={{ marginBottom: 10 }}><span>דרישה</span><Choice options={[['ISO', 'ISO 14644 · 0.25–0.50'], ['ANNEX', 'ANNEX 1 · 0.36–0.54']]} value={d.SupplyReq || 'ISO'} onChange={v => { set('SupplyReq', v || 'ISO'); if (v === 'ANNEX') { set('Grade', 'A'); set('PartDone', 'כן'); } }} /></div>
+        <div className="ff-grid" style={{ marginBottom: 10 }}><F label="אזור העבודה – רוחב (מ׳)" inputMode="decimal" value={d.WorkW} onChange={v => set('WorkW', v)} /><F label="אזור העבודה – עומק (מ׳)" inputMode="decimal" value={d.WorkD} onChange={v => set('WorkD', v)} /><F label="גובה אזור העבודה (מ׳)" inputMode="decimal" value={d.WorkH} onChange={v => set('WorkH', v)} /></div>
         <div className="ff-pts" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
           {Array.from({ length: 8 }, (_, i) => <label key={i} className="ff-pt"><small>{i + 1}</small><input className="f v" inputMode="decimal" value={d['sv' + i] || ''} onChange={e => set('sv' + i, e.target.value)} /></label>)}
         </div>
@@ -55,7 +60,13 @@ export default function Form0901({ d, set }) {
 
       <Section n="4" title="בדיקת חלקיקים בפילטר האספקה" note="לפי ISO 14644-1 ו-EU GMP ANNEX 1">
         <div className="ff-f"><span>בוצעה בדיקת חלקיקים?</span><Choice options={['כן', 'לא']} value={d.PartDone} onChange={v => set('PartDone', v)} /></div>
-        {d.PartDone === 'כן' && <>
+        {d.PartDone === 'כן' && d.SupplyReq === 'ANNEX' && <>
+          <table className="t ff-t" style={{ marginTop: 10 }}><thead><tr><th>Grade A</th><th>≥0.5 µm (מרבי)</th><th>≥5.0 µm (מרבי)</th><th>גבול</th></tr></thead><tbody>
+            {[['pr', 'מנוחה', GRADE_LIMITS.A.rest], ['po', 'עבודה', GRADE_LIMITS.A.op]].map(([k, l, L2]) => <tr key={k}><td><b>{l}</b></td>{['05', '50'].map(sz => <td key={sz}><input className="f" inputMode="numeric" value={d[k + sz] || ''} onChange={e => set(k + sz, e.target.value)} /></td>)}<td>{L2['0.5'].toLocaleString('en-US')} / {L2['5.0']}</td></tr>)}
+          </tbody></table>
+          <div className="ff-res">תוצאה (Grade A): <Result ok={E.partOk} /></div>
+        </>}
+        {d.PartDone === 'כן' && d.SupplyReq !== 'ANNEX' && <>
           <div className="row" style={{ flexWrap: 'wrap', gap: 14, margin: '10px 0' }}>
             <F label="רמת ניקיון – ISO CLASS" value={d.IsoClass ?? '5'} onChange={v => set('IsoClass', v)} />
             <div className="ff-f"><span>דרגה לפי EU GMP ANNEX 1</span><Choice small options={['A', 'B', 'C', 'D']} value={d.Grade} onChange={v => set('Grade', v)} /></div>
@@ -69,7 +80,7 @@ export default function Form0901({ d, set }) {
       </Section>
 
       <Section n="5" title="בדיקה כללית"><CheckList items={GENERAL} data={d} set={set} prefix="g" /></Section>
-      <Section n="6" title="בדיקת עשן – בדיקה ויזואלית"><CheckList items={SMOKE} data={d} set={set} prefix="s" /></Section>
+      <Section n="6" title="בדיקת עשן – בדיקה ויזואלית"><CheckList items={SMOKE0901} data={d} set={set} prefix="s" /></Section>
       <Section n="7" title="בדיקות רשות">
         <div className="ff-grid"><F label="טמפרטורה" unit="°C" inputMode="decimal" value={d.Temp} onChange={v => set('Temp', v)} /><F label="רעש" unit="dB" value={d.Noise} onChange={v => set('Noise', v)} /><F label="תאורה" unit="Lux" value={d.Lux} onChange={v => set('Lux', v)} /></div>
       </Section>
