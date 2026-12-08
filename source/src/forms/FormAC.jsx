@@ -50,7 +50,7 @@ const pOk = (P, v) => (!P || v === null ? null : P.sign > 0 ? (P.min != null ? v
 // הרמה הנקייה ביותר שכל הנקודות עומדות בה (0.5 ו-5 מיקרון)
 export const achievedClass = (a05, a50) => { for (const c of [5, 6, 7, 8, 9]) { const L = ISO_L[c]; if (a05.every(v => v <= L['0.5']) && (L['5.0'] === null ? true : a50.every(v => v <= L['5.0']))) return String(c); } return null; };
 export const needParticles = R => !!R && (!!R.iso || !!R.freq);
-export const acPoints = (R, area) => { const a = samplePoints(area); return a === null ? 8 : Math.max(8, a); }; // סעיף 22.6 ד: 8 נקודות לפחות; בחדר גדול – לפי טבלה A.1
+export const acPoints = (R, area) => samplePoints(area) ?? 0; // לפי טבלה A.1 בתקן ISO 14644-1 (החלטת משה, 08/12/2026)
 
 export function evaluateAC(d) {
   const R = acRoom(d);
@@ -169,7 +169,7 @@ export default function FormAC({ d, set }) {
         <div className="ff-grid"><F label="טמפרטורה (°C)" inputMode="decimal" value={d.Temp} onChange={v => set('Temp', v)} /><F label="לחות יחסית (%)" inputMode="decimal" value={d.RHum} onChange={v => set('RHum', v)} />{R?.rh && <div className="ff-f"><span>לחות</span><Result ok={E.rhOk} /></div>}</div>
       </Section>
 
-      {part && <Section n="7" title={`ספירת חלקיקים – ${R?.iso ? `נדרש ISO ${R.iso} במנוחה` : 'תיעוד ברמה שהחדר עומד בה'}`} note={`${E.NP} נקודות · חלקיקים למ״ק · 0.5 ו-5 מיקרון`}>
+      {part && <Section n="7" title={`ספירת חלקיקים – ${R?.iso ? `נדרש ISO ${R.iso} במנוחה` : 'תיעוד ברמה שהחדר עומד בה'}`} note={E.NP ? `${E.NP} נקודות לפי השטח (טבלה A.1) · חלקיקים למ״ק` : 'יש למלא את מידות החדר – מספר הנקודות נקבע לפי השטח'}>
         <div className="ff-grid" style={{ marginBottom: 8 }}><F label="מונה חלקיקים (מס׳ סידורי)" value={d.Instrument} onChange={v => set('Instrument', v)} /></div>
         <div className="ff-pts" style={{ gridTemplateColumns: 'repeat(2,1fr)' }}>
           {Array.from({ length: E.NP }, (_, i) => <div key={i} className="ff-pt" style={{ display: 'flex', gap: 6, alignItems: 'end' }}>
