@@ -1,4 +1,6 @@
-export const today = () => new Date().toISOString().slice(0, 10);
+const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+export const localYmd = ymd;
+export const today = () => ymd(new Date());
 export function daysTo(dateStr) {
   if (!dateStr) return null;
   const d = new Date(dateStr + 'T00:00:00');
