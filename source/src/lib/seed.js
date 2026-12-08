@@ -21,6 +21,7 @@ export function seed() {
       { id: 'i1', Title: 'מונה חלקיקים TSI AeroTrak', Serial: '9350-03', CalibUntil: '2027-01-20' },
       { id: 'i2', Title: 'SUTO S600', Serial: '', CalibUntil: d(200) },
     ],
-    quotes: [], activities: [], leads: [], tasks: [], jobs: [], catalog: [], settings: [],
+    quotes: [{ id: 'q1', Number: '50112', Kind: 'service', ClientId: 'c2', Title: 'בדיקות תקופתיות – חדרי ניתוח', QuoteDate: d(-20), Status: 'הזמנה התקבלה', PoNumber: '4500123', Lines: [], Notes: [], Amount: 4800 }],
+    activities: [], leads: [], tasks: [], jobs: [{ id: 'w1', Type: 'work', Title: 'בדיקה שנתית – מנדפים', ClientId: 'c1', QuoteId: '', Date: d(0), Time: '09:00', Tech: 'ולרי אברמוב', Tech2: '', Status: 'משובצת', Notes: 'לתאם כניסה עם אחראי הבניין', UnitIds: ['u1', 'u2'] }], catalog: [], settings: [],
   };
 }
