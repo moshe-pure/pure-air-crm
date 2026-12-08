@@ -74,7 +74,7 @@ export async function buildAC(job) {
     if (part) {
       const L5 = (iso ? ISO_L[iso] : ISO_L[8])['5.0'];
       T('C86', `ריכוז החלקיקים (0.5 ו-5 מיקרון) נמדד במנוחה במונה מכויל: בנקודות הדגימה, בכניסת האוויר לחדר ובתריס החוזר. ${iso ? `קריטריון קבלה: ISO ${iso} במנוחה${isoOp ? `, ISO ${isoOp} בעבודה` : ''}.` : 'מתועדת הרמה שנמדדה.'}`);
-      T('C90', `נקודות הדגימה: לפחות 8 בחדר (סעיף 22.6 בנוהל), ובחדר גדול – לפי שטחו (טבלה A.1 בתקן ISO 14644-1). בחדר: ${E.NP} נקודות${E.NA && E.b05.length ? `; במבואה – לפי שטחה, ${E.NA} נקודות` : ''}.`);
+      T('C90', `נקודות הדגימה נקבעות לכל חלל בנפרד לפי שטחו (טבלה A.1 בתקן ISO 14644-1). בחדר: ${E.NP} נקודות${E.NA && E.b05.length ? `; במבואה: ${E.NA} נקודות` : ''}.`);
       T('C101', `נפח הדגימה בכל נקודה – לפחות ${volText(sampleVol(L5))}: נוסחה A.2 בתקן ISO 14644-1 – 20 חלקיקים חלקי הגבול בגודל 5 מיקרון (${L5.toLocaleString('en-US')}), כפול 1,000 ליטר; לא פחות מ-2 ליטר ודקה אחת.`);
       growRow(s, ctx, 90, 36.2); growRow(s, ctx, 101, 34); growRow(s, ctx, 115, 36.2);
       T('C115', 'תוצאות ספירת החלקיקים מוצגות בפרק תוצאות הבדיקה – בחלקיקים למ"ק (ISO 14644-1) ובחלקיקים לרגל מעוקב (כנדרש בנוהל).');
@@ -134,7 +134,7 @@ export async function buildAC(job) {
       const pt = K.table('ספיקת אוויר אספקה'), sumO = 0; // plain data rows: the template's total row merges the size columns
       const rng = c => `${c}${at.pt[0]}:${c}${at.pt[at.pt.length - 1]}`;
       const L = iso ? ISO_L[iso] : null;
-      const rows = Array.from({ length: E.NP }, (_, i) => r => { T('B' + r, String(i + 1)); const x = num(d['pa' + i]) ?? (i === 0 ? num(d.Pm05) : null), y = num(d['pb' + i]) ?? (i === 0 ? num(d.Pm50) : null); s.set('E' + r, x ?? ''); s.set('G' + r, y ?? ''); keep('pt', r); });
+      const rows = Array.from({ length: Math.max(1, E.NP) }, (_, i) => r => { T('B' + r, String(i + 1)); const x = num(d['pa' + i]) ?? (i === 0 ? num(d.Pm05) : null), y = num(d['pb' + i]) ?? (i === 0 ? num(d.Pm50) : null); s.set('E' + r, x ?? ''); s.set('G' + r, y ?? ''); keep('pt', r); });
       const sum = (l, fe, fg) => ({ o: sumO, f: r => { T('B' + r, l); [['E', fe], ['G', fg]].forEach(([c, v]) => (typeof v === 'function' ? s.formula(c + r, v()) : v === null ? T(c + r, 'N/A') : s.set(c + r, v))); } });
       rows.push(sum('ממוצע [למ"ק]', () => `IF(COUNT(${rng('E')})=0,"",ROUND(AVERAGE(${rng('E')}),0))`, () => `IF(COUNT(${rng('G')})=0,"",ROUND(AVERAGE(${rng('G')}),0))`));
       rows.push(sum('מרבי [למ"ק]', () => `IF(COUNT(${rng('E')})=0,"",MAX(${rng('E')}))`, () => `IF(COUNT(${rng('G')})=0,"",MAX(${rng('G')}))`));
