@@ -9,10 +9,11 @@ import Form0901, { evaluate0901, KEEP0901 } from '../forms/Form0901.jsx';
 import { FormWO, Form1201, Form1401 } from '../forms/FormOther.jsx';
 import { addYear, addMonths } from '../forms/common.jsx';
 import { buildBsc, bscFileName, bscProblem } from '../reports/bsc.js';
+import { buildHood, hoodFileName, hoodProblem } from '../reports/hood.js';
 import { download } from '../reports/excel.js';
 
 // Company Excel report per form (more forms get templates step by step)
-const REPORTS = { '10-01': { build: buildBsc, name: bscFileName, problem: bscProblem } };
+const REPORTS = { '10-01': { build: buildBsc, name: bscFileName, problem: bscProblem }, '11-01': { build: buildHood, name: hoodFileName, problem: hoodProblem } };
 const ST = s => (s === 'ממתין לאישור' ? 'ממתין להפקה' : s || 'טיוטה');
 const STEPS = ['טיוטה', 'ממתין להפקה', 'ממתין ל-QA', 'אושר'];
 const stCls = s => ({ 'ממתין להפקה': 'po', 'ממתין ל-QA': 'pb', 'אושר': 'pg' }[ST(s)] || 'pn');
