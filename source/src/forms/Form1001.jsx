@@ -7,6 +7,8 @@ const PART_LIMITS = { '0.3': 10200, '0.5': 3520 }; // ISO 5 (particles/m³); ≥
 const GENERAL = ['שלמות המנדף', 'מפתח חזיתי', 'מפוחים', 'מסננים', 'יציבות', 'מנגנון התראה'];
 const SMOKE = ['ברוחב המנדף בגובה 15 ס"מ', 'מאחורי מסך חזיתי בגובה 15 ס"מ', 'כל קצות הפתח החזיתי', 'מאחורי המסך החזיתי'];
 
+export const KEEP1001 = ['SpeedA', 'SpeedB', 'Gauge', 'GaugeUnit', 'UvLen', 'UvQty', 'hepaSupSku', 'hepaSupQty', 'hepaExhSku', 'hepaExhQty', 'Width', 'SupplyReq', 'PartDone', 'Grade', 'PartState'];
+
 export function evaluate1001(d) {
   const n = (WIDTHS.find(w => w[0] === d.Width) || WIDTHS[0])[2];
   const sp = Array.from({ length: n }, (_, i) => d['sv' + i]);
@@ -54,14 +56,14 @@ export default function Form1001({ d, set }) {
           <div className="ff-f"><span>דרישה</span><Choice options={[['EN', 'EN 12469 · 0.25–0.50'], ['ANNEX', 'ANNEX 1 · 0.36–0.54']]} value={d.SupplyReq || 'EN'} onChange={v => set('SupplyReq', v || 'EN')} /></div>
         </div>
         <div className="ff-pts" style={{ gridTemplateColumns: `repeat(${E.n / 2}, 1fr)` }}>
-          {Array.from({ length: E.n }, (_, i) => { const idx = (i % (E.n / 2)) * 2 + Math.floor(i / (E.n / 2)); return <label key={idx} className="ff-pt"><small>{idx + 1}</small><input className="f" inputMode="decimal" value={d['sv' + idx] || ''} onChange={e => set('sv' + idx, e.target.value)} /></label>; })}
+          {Array.from({ length: E.n }, (_, i) => { const idx = (i % (E.n / 2)) * 2 + Math.floor(i / (E.n / 2)); return <label key={idx} className="ff-pt"><small>{idx + 1}</small><input className="f v" inputMode="decimal" value={d['sv' + idx] || ''} onChange={e => set('sv' + idx, e.target.value)} /></label>; })}
         </div>
         <div className="ff-res">ממוצע: <b>{fmt(E.sAvg)}</b> m/s · דרישה: {E.req[2]} {d.SupplyReq === 'ANNEX' ? '(בכל נקודה)' : '(ממוצע)'} <Result ok={E.supplyOk} /></div>
       </Section>
 
       <Section n="4" title="מהירות זרימת אוויר חזיתית (יניקה) (m/s)" note="מדידה ישירה בפתח העבודה">
         <div className="ff-pts" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
-          {[0, 1, 2, 3].map(i => <label key={i} className="ff-pt"><small>נקודה {i + 1}</small><input className="f" inputMode="decimal" value={d['iv' + i] || ''} onChange={e => set('iv' + i, e.target.value)} /></label>)}
+          {[0, 1, 2, 3].map(i => <label key={i} className="ff-pt"><small>נקודה {i + 1}</small><input className="f v" inputMode="decimal" value={d['iv' + i] || ''} onChange={e => set('iv' + i, e.target.value)} /></label>)}
         </div>
         <div className="ff-res">ממוצע: <b>{fmt(E.iAvg)}</b> m/s · דרישה: EN 12469 מינימום 0.40 <Result ok={E.inflowOk} /></div>
       </Section>

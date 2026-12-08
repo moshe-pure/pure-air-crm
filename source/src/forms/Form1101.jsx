@@ -15,6 +15,8 @@ function reqFor(d, row) {
   return d.Control === 'אוטומטי' || d.Control === 'ידני' ? { min: 0.5, text: 'מינימום 0.50 (עם בקרה אלקטרונית)' } : { min: 0.75, text: 'מינימום 0.75' };
 }
 
+export const KEEP1101 = ['DevType', 'Control', 'SpeedA', 'SpeedB', 'Hours', 'Gauge', 'GaugeUnit', 'CarbonSku', 'HepaSku', 'Restricted', 'ClientReq'];
+
 export function evaluate1101(d) {
   const t = d.DevType || 'מנדף כימי';
   const rows = [['fullH', 'מפתח מלא / פתח העבודה – גבוה'], ['fullL', 'מפתח מלא / פתח העבודה – נמוך'], ...(t === 'מנדף כימי' ? [['c30H', 'מפתח 30 ס"מ – גבוה'], ['c30L', 'מפתח 30 ס"מ – נמוך']] : [])];
@@ -59,7 +61,7 @@ export default function Form1101({ d, set }) {
           <div className="muted" style={{ fontSize: 13 }}>פתח המנדף – מבט מהחזית. מדידה ב־5 נקודות: ארבע פינות הפתח והמרכז. בחריגה מהדרישה – מדידה מלאה ב־15 נקודות.</div>
         </div>
         <table className="t ff-t"><thead><tr><th>מצב הבדיקה</th>{[1, 2, 3, 4, 5].map(i => <th key={i}>{i}</th>)}<th>ממוצע</th><th>דרישה</th><th>תוצאה</th></tr></thead><tbody>
-          {E.res.map(r => <tr key={r.k}><td><b>{r.l}</b></td>{[0, 1, 2, 3, 4].map(i => <td key={i}><input className="f" inputMode="decimal" value={d[`${r.k}${i}`] || ''} onChange={e => set(`${r.k}${i}`, e.target.value)} /></td>)}<td><b>{fmt(r.a)}</b></td><td style={{ fontSize: 13 }}>{r.r.text}</td><td><Result ok={r.ok} /></td></tr>)}
+          {E.res.map(r => <tr key={r.k}><td><b>{r.l}</b></td>{[0, 1, 2, 3, 4].map(i => <td key={i}><input className="f v" inputMode="decimal" value={d[`${r.k}${i}`] || ''} onChange={e => set(`${r.k}${i}`, e.target.value)} /></td>)}<td><b>{fmt(r.a)}</b></td><td style={{ fontSize: 13 }}>{r.r.text}</td><td><Result ok={r.ok} /></td></tr>)}
         </tbody></table>
       </Section>
 

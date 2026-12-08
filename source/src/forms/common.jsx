@@ -50,8 +50,10 @@ export function Result({ ok }) {
 
 // Rows of check items: each with תקין/לא תקין and a note
 export function CheckList({ items, data, set, prefix }) {
+  const allOk = items.every((_, i) => data[`${prefix}${i}`] === 'תקין');
   return (
     <div className="ff-list">
+      <div className="noprint"><button type="button" className={'btn ' + (allOk ? 'g' : 'w')} style={{ minHeight: 44 }} onClick={() => items.forEach((_, i) => set(`${prefix}${i}`, allOk ? '' : 'תקין'))}>{allOk ? '✓ הכל תקין' : 'סמן הכל תקין'}</button></div>
       {items.map((it, i) => (
         <div className="ff-li" key={it}>
           <span className="ff-lbl">{it}</span>
@@ -100,7 +102,7 @@ export function ConclusionSection({ n, d, set, suggested, word = 'המכשיר' 
   return (
     <Section n={n} title="מסקנה">
       {suggested !== null && <div className={'banner'} style={suggested ? { background: 'var(--g2)', color: 'var(--g)' } : { background: 'var(--r2)', color: 'var(--r)' }}>לפי התוצאות שהוזנו: {suggested ? `${word} עומד בדרישות` : `${word} אינו עומד בדרישות`}</div>}
-      <Choice options={[['שמיש', `${word} שמיש`], ['אינו שמיש', `${word} אינו שמיש`]]} value={d.Conclusion} onChange={v => set('Conclusion', v)} />
+      <Choice options={[['שמיש', `${word} שמיש`], ['אינו שמיש', `${word} אינו שמיש`]]} value={d.Conclusion} onChange={v => { set('Conclusion', v); set('ConcManual', true); }} />
       <div className="ff-grid" style={{ marginTop: 10 }}>
         <F label="תאריך הבדיקה" type="date" value={d.TestDate} onChange={v => { set('TestDate', v); set('ValidUntil', addYear(v)); }} />
         <F label="בתוקף עד" type="date" value={d.ValidUntil} onChange={v => set('ValidUntil', v)} />
