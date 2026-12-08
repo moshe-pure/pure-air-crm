@@ -24,7 +24,7 @@ export async function buildAC(job) {
   const part = needParticles(R) || E.a05.length > 0;
   const src = `נוהל AC-01, סעיף ${sec}`, srcS = `AC-01 סעיף ${sec}`;
   const pLine = (p, who) => `${who} ביחס ל${p.vs}: ${pressText(p)}`;
-  const state = `At rest${isoOp && num(d.Op05) !== null ? ' + Operational' : ''}`;
+  const state = isoOp && num(d.Op05) !== null ? 'מנוחה ועבודה' : 'מנוחה';
 
   return fillTemplate('/templates/ac01.xlsx', (s, b, ctx) => {
     const P0 = findRow(s, 'תוצאות הבדיקה') - 1;
@@ -74,7 +74,7 @@ export async function buildAC(job) {
     if (part) {
       const L5 = (iso ? ISO_L[iso] : ISO_L[8])['5.0'];
       T('C86', `ריכוז החלקיקים (0.5 ו-5 מיקרון) נמדד במנוחה במונה מכויל: בנקודות הדגימה, בכניסת האוויר לחדר ובתריס החוזר. ${iso ? `קריטריון קבלה: ISO ${iso} במנוחה${isoOp ? `, ISO ${isoOp} בעבודה` : ''}.` : 'מתועדת הרמה שנמדדה.'}`);
-      T('C90', `נקודות הדגימה: לפחות 8 בכל חדר (סעיף 22.6 בנוהל), ובחדר גדול – לפי שטחו (טבלה A.1 בתקן ISO 14644-1). בחדר זה: ${E.NP} נקודות.`);
+      T('C90', `נקודות הדגימה: לפחות 8 בחדר (סעיף 22.6 בנוהל), ובחדר גדול – לפי שטחו (טבלה A.1 בתקן ISO 14644-1). בחדר: ${E.NP} נקודות${E.NA && E.b05.length ? `; במבואה – לפי שטחה, ${E.NA} נקודות` : ''}.`);
       T('C101', `נפח הדגימה בכל נקודה – לפחות ${volText(sampleVol(L5))}: נוסחה A.2 בתקן ISO 14644-1 – 20 חלקיקים חלקי הגבול בגודל 5 מיקרון (${L5.toLocaleString('en-US')}), כפול 1,000 ליטר; לא פחות מ-2 ליטר ודקה אחת.`);
       growRow(s, ctx, 90, 36.2); growRow(s, ctx, 101, 34); growRow(s, ctx, 115, 36.2);
       T('C115', 'תוצאות ספירת החלקיקים מוצגות בפרק תוצאות הבדיקה – בחלקיקים למ"ק (ISO 14644-1) ובחלקיקים לרגל מעוקב (כנדרש בנוהל).');
@@ -86,6 +86,7 @@ export async function buildAC(job) {
     T('B' + mr, name); s.set('E' + mr, E.area === null ? '' : Math.round(E.area * 100) / 100); s.set('G' + mr, num(d.RH) ?? '');
     const fr = findRow(s, 'פתחי אוויר ומסננים') + 3;
     T('B' + fr, 'מפזר אספקה'); T('F' + fr, d.DiffDim || 'N/A'); s.set('H' + fr, E.n || 'N/A');
+    if (!part) { const ir = findRow(s, 'מכשירי בדיקה'); for (let r = ir; r < ir + 15; r++) if (/מונה חלקיקים/.test(s.row(r) || '')) hide(r); }
     if (d.RetDim || d.RetQty) { T('B' + (fr + 1), 'תריס אוויר חוזר / יניקה'); T('F' + (fr + 1), d.RetDim || 'N/A'); s.set('H' + (fr + 1), num(d.RetQty) ?? 'N/A'); } else hide(fr + 1);
 
     // boxes
@@ -143,8 +144,19 @@ export async function buildAC(job) {
       rows.push(sum('בתריס האוויר החוזר', num(d.RetP05), num(d.RetP50)));
       if (isoOp && num(d.Op05) !== null) rows.push(sum(`מצב עבודה – מרבי (גבול ISO ${isoOp})`, num(d.Op05), num(d.Op50)));
       blocks.push(head(titled(K.rows(pt, rows), `ספירת חלקיקים במצב מנוחה – ${name}`), { B: 'נקודת דגימה', E: '≥0.5 µm [חלקיקים/מ"ק]', G: '≥5 µm [חלקיקים/מ"ק]' }));
+      if (P2 && E.NA && E.b05.length) {
+        const at2 = K.table('ספיקת אוויר אספקה');
+        const rq = c => `${c}${at.ant[0]}:${c}${at.ant[at.ant.length - 1]}`;
+        const ar = Array.from({ length: E.NA }, (_, i) => r => { T('B' + r, String(i + 1)); s.set('E' + r, num(d['qa' + i]) ?? ''); s.set('G' + r, num(d['qb' + i]) ?? ''); keep('ant', r); });
+        const sm = (l, fe, fg) => r => { T('B' + r, l); s.formula('E' + r, fe()); s.formula('G' + r, fg()); };
+        ar.push(sm('ממוצע [למ"ק]', () => `IF(COUNT(${rq('E')})=0,"",ROUND(AVERAGE(${rq('E')}),0))`, () => `IF(COUNT(${rq('G')})=0,"",ROUND(AVERAGE(${rq('G')}),0))`));
+        ar.push(sm('מרבי [למ"ק]', () => `IF(COUNT(${rq('E')})=0,"",MAX(${rq('E')}))`, () => `IF(COUNT(${rq('G')})=0,"",MAX(${rq('G')}))`));
+        ar.push(sm('ממוצע [לרגל מעוקב]', () => `IF(COUNT(${rq('E')})=0,"",ROUND(AVERAGE(${rq('E')})/${FT3},0))`, () => `IF(COUNT(${rq('G')})=0,"",ROUND(AVERAGE(${rq('G')})/${FT3},0))`));
+        blocks.push(head(titled(K.rows(at2, ar), `ספירת חלקיקים במצב מנוחה – מבואה${E.anteArea ? ` (${E.anteArea} מ"ר)` : ''}`), { B: 'נקודת דגימה', E: '≥0.5 µm [חלקיקים/מ"ק]', G: '≥5 µm [חלקיקים/מ"ק]' }));
+      }
       blocks.push(K.rows(K.table('רמת ניקיון'), [
         r => { T('B' + r, `${name} – מנוחה`); T('D' + r, iso ? `ISO Class ${iso} (At rest)` : 'לתיעוד'); T('F' + r, E.got ? `ISO Class ${E.got} (At rest)` : 'לא נמדד'); },
+        ...(P2 && E.b05.length ? [r => { T('B' + r, 'מבואה – מנוחה'); T('D' + r, 'לתיעוד'); T('F' + r, E.gotA ? `ISO Class ${E.gotA} (At rest)` : 'לא נמדד'); }] : []),
         ...(isoOp ? [r => { T('B' + r, `${name} – עבודה`); T('D' + r, `ISO Class ${isoOp} (Operational)`); T('F' + r, num(d.Op05) === null ? 'לא נמדד' : E.opOk ? `עומד ב-ISO Class ${isoOp}` : `לא עומד ב-ISO Class ${isoOp}`); }] : []),
       ]));
     }
