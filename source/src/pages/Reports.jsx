@@ -97,7 +97,7 @@ export function ReportEditor({ id, form, clientId, unitId, jobId }) {
     const v = sug ? 'שמיש' : 'אינו שמיש';
     if (d.Conclusion !== v) set('Conclusion', v);
   }, [sug]); // eslint-disable-line
-  useEffect(() => { if (F?.test && d.TestDate) { const semi = /^[AB]$/.test(d.Grade || '') || (job.FormType === 'AC' && acRoom(d)?.freq === 'semi'); const v = semi ? addMonths(d.TestDate, 6) : addYear(d.TestDate); if (d.ValidUntil !== v) set('ValidUntil', v); } }, [d.Grade, d.AcRoom]); // eslint-disable-line
+  useEffect(() => { if (F?.test && d.TestDate) { const semi = /^[AB]$/.test(d.Grade || '') || (job.FormType === 'AC' && acRoom(d)?.freq === 'semi'); const v = semi ? addMonths(d.TestDate, 6) : addYear(d.TestDate); if (d.ValidUntil !== v) set('ValidUntil', v); } }, [d.Grade, d.AcRoom, d.TestDate]); // eslint-disable-line
   useEffect(() => { if (d.TechSig) try { localStorage.setItem('pa_tech', JSON.stringify({ name: d.TechName || '', sig: d.TechSig })); } catch {} }, [d.TechSig]);
 
   // After typing a velocity like 0.45 — jump to the next point; Enter also jumps
@@ -123,7 +123,7 @@ export function ReportEditor({ id, form, clientId, unitId, jobId }) {
     if (rec.JobId && extra.Status && extra.Status !== 'טיוטה') { const w = db.jobs.find(j => j.id === rec.JobId); if (w && ['ממתינה לשיבוץ', 'משובצת'].includes(w.Status)) await update('jobs', w.id, { Status: 'בביצוע' }); }
   };
   const finish = async () => {
-    const err = F.check(d); if (err) { toast(err); return; }
+    const err = F.check(d) || REPORTS[job.FormType]?.problem({ ...job, Data: d }); if (err) { toast(err); return; }
     await saveNow({ Status: 'ממתין להפקה' }); toast('הטופס נשלח להפקת דוח');
   };
 

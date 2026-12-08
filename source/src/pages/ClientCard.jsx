@@ -12,11 +12,15 @@ export default function ClientCard({ id }) {
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState(c || {});
   const [unit, setUnit] = useState(null);
+  const [ct, setCt] = useState(null);
   if (!c) return <div className="card empty">הלקוח לא נמצא</div>;
   const units = db.units.filter(u => u.ClientId === id);
   const contacts = db.contacts.filter(p => p.ClientId === id);
   const quotes = db.quotes.filter(q => q.ClientId === id);
   const saveClient = async () => { await update('clients', id, f); setEdit(false); toast('נשמר'); };
+  const saveCt = async e => { e.preventDefault(); if (!ct.Title?.trim()) return; const rec = { ...ct, ClientId: id }; delete rec.id;
+    if (rec.IsPrimary) for (const o of contacts) if (o.IsPrimary && o.id !== ct.id) await update('contacts', o.id, { IsPrimary: false });
+    if (ct.id) await update('contacts', ct.id, rec); else await add('contacts', rec); setCt(null); toast('איש הקשר נשמר'); };
   const saveUnit = async e => { e.preventDefault(); if (unit.id) await update('units', unit.id, unit); else await add('units', { ...unit, ClientId: id }); setUnit(null); toast('היחידה נשמרה'); };
   return (
     <>
@@ -32,7 +36,14 @@ export default function ClientCard({ id }) {
             <>
               {[['ח.פ.', c.Crn], ['כתובת', [c.Address, c.City].filter(Boolean).join(', ')], ['טלפון', c.Phone], ['אימייל לחשבוניות', c.Email], ['הערות', c.Notes]].map(([l, v]) => <div key={l} style={{ marginBottom: 10 }}><div className="k">{l}</div><div>{v || '—'}</div></div>)}
               <div className="k">אנשי קשר</div>
-              {contacts.length ? contacts.map(p => <div key={p.id}>{p.Title} <span className="muted">· {p.Role}</span></div>) : <div>—</div>}
+              {contacts.length ? contacts.map(p => <div key={p.id} className="click" style={{ padding: '4px 0', cursor: 'pointer' }} onClick={() => setCt(p)}><b>{p.Title}</b>{p.IsPrimary && <span className="pill pg" style={{ marginInlineStart: 6 }}>ראשי</span>}<div className="muted" style={{ fontSize: 13 }}>{[p.Role, p.Phone, p.Email].filter(Boolean).join(' · ')}</div></div>) : <div>—</div>}
+              {ct ? (
+                <form onSubmit={saveCt} style={{ margin: '10px 0', padding: 10, background: '#f6f9fd', borderRadius: 10 }}>
+                  {[['Title', 'שם'], ['Role', 'תפקיד'], ['Phone', 'טלפון'], ['Email', 'אימייל']].map(([k, l]) => <div key={k} style={{ marginBottom: 6 }}><div className="lbl">{l}</div><input className="f" value={ct[k] || ''} onChange={e => setCt({ ...ct, [k]: e.target.value })} /></div>)}
+                  <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={!!ct.IsPrimary} onChange={e => setCt({ ...ct, IsPrimary: e.target.checked })} /> איש קשר ראשי (נכנס לטפסים ולדוחות)</label>
+                  <div className="row" style={{ marginTop: 8 }}><button className="btn sm">שמירה</button><button type="button" className="btn sm w" onClick={() => setCt(null)}>ביטול</button>{ct.id && <button type="button" className="btn sm r" onClick={async () => { if (await ask('למחוק את איש הקשר?')) { await remove('contacts', ct.id); setCt(null); } }}>מחיקה</button>}</div>
+                </form>
+              ) : <button className="btn sm w" style={{ marginTop: 8 }} onClick={() => setCt({ Title: '', Role: '', Phone: '', Email: '', IsPrimary: !contacts.length })}>+ איש קשר</button>}
               <button className="btn sm w" style={{ marginTop: 12 }} onClick={() => { setF(c); setEdit(true); }}>עריכת פרטים</button>
             </>
           )}

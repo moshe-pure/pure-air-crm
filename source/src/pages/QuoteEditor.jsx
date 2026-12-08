@@ -26,7 +26,7 @@ export default function QuoteEditor({ id, type, clientId }) {
   const existing = id ? db.quotes.find(q => q.id === id) : null;
   const [q, setQ] = useState(() => existing ? { Lines: [], Notes: [], ...existing } : {
     Kind: type, ClientId: clientId || '', Title: type === 'project' ? 'הקמת חדר נקי' : 'בדיקות תקופתיות', QuoteDate: today(), Status: 'טיוטה',
-    ContactName: '', Site: '', Discount: 0, Lines: [], Notes: NOTES[type],
+    ContactName: (db.contacts.find(x => x.ClientId === clientId && x.IsPrimary) || db.contacts.find(x => x.ClientId === clientId) || {}).Title || '', Site: '', Discount: 0, Lines: [], Notes: NOTES[type],
     Room: { L: 6, W: 4, H: 2.8, iso: 'ISO 7', ffu: 4, lights: 4, wall: 'gypsum' },
   });
   const [busy, setBusy] = useState('');
@@ -109,7 +109,7 @@ export default function QuoteEditor({ id, type, clientId }) {
         <div className="grid">
           <div className="card">
             <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
-              <div><div className="lbl">לקוח</div><select className="f" value={q.ClientId} onChange={e => set({ ClientId: e.target.value })}><option value="">בחירת לקוח…</option>{[...db.clients].sort((a, b) => a.Title.localeCompare(b.Title)).map(c => <option key={c.id} value={c.id}>{c.Title}</option>)}</select></div>
+              <div><div className="lbl">לקוח</div><select className="f" value={q.ClientId} onChange={e => { const pc = db.contacts.find(x => x.ClientId === e.target.value && x.IsPrimary) || db.contacts.find(x => x.ClientId === e.target.value); set({ ClientId: e.target.value, ...(!q.ContactName && pc ? { ContactName: pc.Title } : {}) }); }}><option value="">בחירת לקוח…</option>{[...db.clients].sort((a, b) => a.Title.localeCompare(b.Title)).map(c => <option key={c.id} value={c.id}>{c.Title}</option>)}</select></div>
               <div><div className="lbl">לידי</div><input className="f" value={q.ContactName || ''} onChange={e => set({ ContactName: e.target.value })} /></div>
               <div><div className="lbl">אתר</div><input className="f" value={q.Site || ''} onChange={e => set({ Site: e.target.value })} /></div>
               <div><div className="lbl">נושא</div><input className="f" value={q.Title || ''} onChange={e => set({ Title: e.target.value })} /></div>
