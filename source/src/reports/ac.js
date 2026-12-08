@@ -179,7 +179,9 @@ export async function buildAC(job) {
     if (R.zone && num(d.VZone) !== null) F.push([0, r => { const g = at.zone[0]; const z = +d.VZone; T('C' + r, 'מהירות אוויר באזור הטיפול [m/s]'); T('F' + r, zoneText(R.zone)); T('H' + r, z.toFixed(2)); s.set('I' + r, E.zoneOk ? 1 : -1); keep('res', r); }]);
     if (part && iso && E.a05.length) F.push([0, r => { const L = ISO_L[iso]; const a = `E${at.pt[0]}:E${at.pt[at.pt.length - 1]}`, g = `G${at.pt[0]}:G${at.pt[at.pt.length - 1]}`; T('C' + r, 'רמת ניקיון במנוחה (ISO 14644-1)'); T('F' + r, `ISO ${iso}`); T('H' + r, E.got ? `ISO ${E.got}` : 'N/A'); s.formula('I' + r, `IF(COUNT(${a})=0,"",IF(AND(MAX(${a})<=${L['0.5']},N(MAX(${g}))<=${L['5.0']}),1,-1))`); keep('res', r); }]);
     if (isoOp && E.opOk !== null) F.push([0, r => { T('C' + r, 'רמת ניקיון במצב עבודה'); T('F' + r, `ISO ${isoOp}`); T('H' + r, E.opOk ? `ISO ${isoOp}` : `מעל ISO ${isoOp}`); s.set('I' + r, E.opOk ? 1 : -1); keep('res', r); }]);
-    blocks.push(K.rows(K.table('ריכוז ממצאים'), F.map(([o, f], i) => ({ o, f: r => { T('B' + r, String(i + 1)); f(r); } }))));
+    const fb = K.rows(K.table('ריכוז ממצאים'), F.map(([o, f], i) => ({ o, f: r => { T('B' + r, String(i + 1)); f(r); } })));
+    fb.rows.slice(3, 3 + (P2 ? 2 : 1)).forEach(x => { x.ht = 34; }); // the pressure lines run to two lines
+    blocks.push(fb);
 
     const tN = K.t('הערות:'), tC = K.t('מסקנות:'), tR = K.t('המלצות:'), tA = K.t('** נספחים');
     const notes = [
