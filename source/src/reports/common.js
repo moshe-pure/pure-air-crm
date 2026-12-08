@@ -38,3 +38,7 @@ export function boxes(b, job, model) {
 
 export const recommendation = (pass, d, what) => (pass ? `בדיקה תקופתית חוזרת אחת לשנה – עד ${my(d.ValidUntil)}.` : `יש לתקן את הליקויים ולבצע בדיקה חוזרת לפני השימוש ב${what}.`);
 export const fileName = (title, d) => `${title} ${d.UnitNo || ''} ${dmy(d.TestDate).replace(/\//g, '.')}.xlsx`.replace(/\s+/g, ' ');
+
+// ISO 14644-1, formula A.2: V = 20 / (class limit of the largest particle size tested) × 1000 litres, at least 2 litres
+export function sampleVol(limit) { if (!limit) return null; const v = Math.max(2, (20 / limit) * 1000); return v >= 100 ? Math.ceil(v) : Math.ceil(v * 10) / 10; }
+export const volText = v => (v >= 1000 ? `${v.toLocaleString('en-US')} ליטר (${(v / 1000).toLocaleString('en-US')} מ"ק)` : `${v.toLocaleString('en-US')} ליטר`);

@@ -2,7 +2,7 @@
 // Built on the company's Grade A hood template; every hood-specific line is rewritten for a laminar unit.
 import { fillTemplate, dmy, my, serial } from './excel.js';
 import { protoRows, findRow, layoutPages, overall, kit } from './layout.js';
-import { boxes } from './common.js';
+import { boxes, volText } from './common.js';
 import { SMOKE0901 } from '../forms/Form0901.jsx';
 
 const num = v => (String(v ?? '').trim() === '' || isNaN(+v) ? null : +v);
@@ -126,6 +126,7 @@ export async function buildLaminar(job) {
     T('C91', 'מפזרים עשן מתחת למסנן האספקה, באזור העבודה ובשולי היחידה, ומתעדים את כיוון הזרימה בצילום וידאו.');
     T('C92', 'קריטריון קבלה: זרימה חד-כיוונית אחידה כלפי מטה באזור העבודה, ללא מערבולות וללא חזרת אוויר אל אזור העבודה.');
     T('C98', `ריכוז החלקיקים נמדד במונה חלקיקים מכויל בנקודות הדגימה המסומנות בשרטוט${annex ? ', במצב מנוחה ובמצב עבודה (Annex 1, סעיף 4.29)' : ''}.`);
+    if (annex) s.text('C100', `נפח הדגימה בכל נקודה – לפחות ${volText(1000)}: לפי נוסחה A.2 בתקן ISO 14644-1, 20 חלקיקים חלקי הגבול של הגודל הגדול שנבדק – 20 חלקיקים למ"ק בגודל 5 מיקרון ומעלה (Grade A), ולא פחות מ-2 ליטר ודקה אחת.`);
     T('C99', 'מספר נקודות הדגימה נקבע לפי שטח אזור העבודה, לפי טבלה A.1 בתקן ISO 14644-1:2015.');
     if (!annex) {
       T('C101', `ריכוז החלקיקים המרבי המותר לפי טבלה 1 בתקן ISO 14644-1:2015 [חלקיקים למ"ק]:`);

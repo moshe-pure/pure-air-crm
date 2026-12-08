@@ -139,3 +139,18 @@ export function kit(s, P, P0) {
   const at = {}; const keep = (k, r) => { (at[k] = at[k] || []).push(r); };
   return { t, table, copyText, withText, rows, simple, at, keep };
 }
+
+// Make row r taller without pushing the page footer onto a new sheet: the empty row just above the footer gives up the same height.
+export function growRow(s, ctx, r, ht) {
+  const rowTag = n => s.x.match(new RegExp(`<row r="${n}"[^>]*?>|<row r="${n}"[^>]*?/>`));
+  const hOf = n => { const m = rowTag(n); const h = m && m[0].match(/ ht="([\d.]+)"/); return h ? +h[1] : 15; };
+  const setH = (n, h) => { s.x = s.x.replace(new RegExp(`(<row r="${n}"[^>]*?) ht="[\\d.]+"`), `$1 ht="${h.toFixed(2)}"`); };
+  const delta = ht - hOf(r); if (delta <= 0) return;
+  const anchors = [...ctx.drawing.matchAll(/<xdr:twoCellAnchor[\s\S]*?<\/xdr:twoCellAnchor>/g)].map(m => m[0]).filter(a => /name="פרטי החברה/.test(a));
+  const foot = Math.min(...anchors.map(a => +a.match(/<xdr:from>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/)[1] + 1).filter(f => f > r));
+  // the tallest empty row on this page (usually the filler above the footer)
+  let best = null;
+  for (let n = r + 1; n < foot; n++) { const m = s.row(n); if (m && !/<c [^>]*>(<is>|<f>|<v>)/.test(m) && hOf(n) - delta >= 2 && (!best || hOf(n) > hOf(best))) best = n; }
+  if (!best) return; // no room: leave the row as it is
+  setH(best, hOf(best) - delta); setH(r, ht);
+}

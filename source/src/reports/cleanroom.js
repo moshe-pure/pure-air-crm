@@ -1,9 +1,9 @@
 // Form 08-01 → company report "חדר נקי ומבואה" (ISO 14644-1 or EU GMP Annex 1)
 // Templates: דוח לדוגמה - חדר נקי ומבואה - ISO 14644-1.xlsx / ... Grade B - EU GMP Annex 1.xlsx
 import { fillTemplate, dmy, my, serial } from './excel.js';
-import { protoRows, findRow, layoutPages, overall } from './layout.js';
-import { boxes } from './common.js';
-import { evaluate0801, hasAl0801, roomWord, classLabel, limits0801, smokeItems, recReq, pressPairs } from '../forms/Form0801.jsx';
+import { protoRows, findRow, layoutPages, overall, growRow } from './layout.js';
+import { boxes, sampleVol, volText } from './common.js';
+import { evaluate0801, hasAl0801, roomWord, classLabel, limits0801, smokeItems, recReq, pressPairs, size2 } from '../forms/Form0801.jsx';
 
 const num = v => (String(v ?? '').trim() === '' || isNaN(+v) ? null : +v);
 const N = v => (v === null || v === undefined ? 'N/A' : v.toLocaleString('en-US'));
@@ -69,15 +69,22 @@ export async function buildCleanroom(job) {
     s.text('F21', dmy(d.TestDate)); s.text('F22', pass ? my(d.ValidUntil) : 'פסול'); s.text('F24', job.ReportNo || '');
 
     // ---------- specification text ----------
-    const crit = (w, lab, l) => `${w} – ${lab}${gmp ? ` במצב ${stW}` : ''}: עד ${N(l?.['0.5'])} חלקיקים למ"ק בגודל 0.5 מיקרון ומעלה${l?.['5.0'] === null ? ' (לחלקיקים בגודל 5 מיקרון ומעלה – N/A)' : ` ועד ${N(l?.['5.0'])} בגודל 5 מיקרון ומעלה`}`;
+    const szW = sz => (sz === '0.3' ? '0.3' : '5');
+    const crit = (w, lab, l, sz) => `${w} – ${lab}${gmp ? ` במצב ${stW}` : ''}: עד ${N(l?.['0.5'])} חלקיקים למ"ק בגודל 0.5 מיקרון ומעלה${l?.[sz] == null ? ` (לחלקיקים בגודל ${szW(sz)} מיקרון ומעלה – N/A)` : ` ועד ${N(l?.[sz])} בגודל ${szW(sz)} מיקרון ומעלה`}`;
+    // sample volume: by the largest particle size tested in each space
+    const volOf = (l, sz) => (sz === '5.0' && l?.['5.0'] ? [sampleVol(l['5.0']), l['5.0'], '5'] : l?.['0.5'] ? [sampleVol(l['0.5']), l['0.5'], '0.5'] : null);
+    const vols = [[rw, RL, volOf(L, E.s2)], ...(al ? [['מבואה', AL, volOf(LA, E.as2)]] : [])].filter(x => x[2]);
+    const volLine = vols.length ? `נפח הדגימה בכל נקודה – לפחות ${vols.map(([w, lab, [v]]) => `${volText(v)} (${w}, ${lab})`).join(' ו-')}: נוסחה A.2 בתקן ISO 14644-1 – 20 חלקיקים חלקי הגבול של הגודל הגדול שנבדק, כפול 1,000 ליטר; לא פחות מ-2 ליטר ודקה אחת.` : null;
+    let volRow = null;
     const pressText = p => (p[2] ? `חיובי, לפחות ${p[2]} פסקל` : 'חיובי');
     const months = /^[AB]$/.test(d.Grade || '') ? 6 : 12;
     let reqRows = 0; const toHide = [];
     texts((t, ref, r) => {
+      if (t.startsWith('נפח הדגימה בכל נקודה') && volLine) { volRow = r; return volLine; }
       if (t.startsWith('אפיון החדר:')) return `אפיון החדר: ${title}`;
       if (t.startsWith('מיפוי החדר:')) return `מיפוי החדר: ${title}`;
       if (t.startsWith('מטרת הנוהל')) return t.replace(/חדר נקי (ISO \d ומבואה ISO \d|ומבואה – Grade [A-D])/, title);
-      if (t.startsWith('קריטריון קבלה: חדר נקי –')) return `קריטריון קבלה: ${crit(rw, RL, L)}${al ? `; ${crit('מבואה', AL, LA)}` : ''}. תוצאות הספירה המלאות – בדו"ח בדיקת החלקיקים המצורף.`;
+      if (t.startsWith('קריטריון קבלה: חדר נקי –')) return `קריטריון קבלה: ${crit(rw, RL, L, E.s2)}${al ? `; ${crit('מבואה', AL, LA, E.as2)}` : ''}. תוצאות הספירה המלאות – בדו"ח בדיקת החלקיקים המצורף.`;
       if (t.startsWith('קריטריון קבלה: חדר נקי בלחץ')) return `קריטריון קבלה: ${pairs.map(p => `${p[0]} בלחץ ${pressText(p)} ביחס ל${p[1] === 'מסדרון' ? 'מסדרון' : p[1]}`).join('; ')}.`;
       if (t.startsWith('הפרש לחצים: חדר נקי ביחס')) { reqRows++; return `הפרש לחצים: ${pairs[0][0]} ביחס ל${pairs[0][1]}`; }
       if (t.startsWith('הפרש לחצים: מבואה ביחס')) { if (!al) toHide.push(r); return t; }
@@ -92,6 +99,7 @@ export async function buildCleanroom(job) {
       return t;
     });
     toHide.forEach(hide);
+    if (volRow) growRow(s, ctx, volRow, al ? 48 : 34);
     if (!reqRows) throw new Error('תבנית: לא נמצאה טבלת הדרישות');
 
     // ---------- room characterisation ----------
@@ -153,13 +161,16 @@ export async function buildCleanroom(job) {
     // recovery
     if (num(d.RecMin) !== null) blocks.push(withText(rows(T.rec, [r => { s.text('B' + r, rw); s.text('E' + r, `פחות מ-${req}`); s.set('G' + r, +d.RecMin); s.formula('I' + r, `IF(G${r}="","",IF(G${r}<${req},1,-1))`); keep('rec', r); }])));
     // particles
-    const partRow = (w, lab, n, m05, m50, l, key) => r => {
-      s.text('B' + r, `${w} – ${lab}`); s.set('D' + r, n ?? ''); s.set('E' + r, m05 ?? ''); s.text('F' + r, N(l?.['0.5'])); s.set('G' + r, m50 ?? ''); s.text('H' + r, N(l?.['5.0']));
-      const c = [l?.['0.5'] != null && `E${r}<=${l['0.5']}`, l?.['5.0'] != null && `N(G${r})<=${l['5.0']}`].filter(Boolean);
+    const mixed = al && E.s2 !== E.as2;
+    const partRow = (w, lab, n, m05, m50, l, key, sz) => r => {
+      s.text('B' + r, `${w} – ${lab}${mixed ? ` (${szW(sz)})` : ''}`); s.set('D' + r, n ?? ''); s.set('E' + r, m05 ?? ''); s.text('F' + r, N(l?.['0.5'])); s.set('G' + r, m50 ?? ''); s.text('H' + r, N(l?.[sz]));
+      const c = [l?.['0.5'] != null && `E${r}<=${l['0.5']}`, l?.[sz] != null && `N(G${r})<=${l[sz]}`].filter(Boolean);
       if (c.length) s.formula('I' + r, `IF(E${r}="","",IF(AND(${c.join(',')}),1,-1))`); else s.text('I' + r, 'N/A');
       keep(key, r);
     };
-    blocks.push(withText(rows(T.part, [partRow(rw, RL, E.NL, E.m05, E.m50, L, 'partR'), ...(al ? [partRow('מבואה', AL, E.aNL, E.a05, E.a50, LA, 'partA')] : [])])));
+    const pblk = withText(rows(T.part, [partRow(rw, RL, E.NL, E.m05, E.m50, L, 'partR', E.s2), ...(al ? [partRow('מבואה', AL, E.aNL, E.a05, E.a50, LA, 'partA', E.as2)] : [])]));
+    if (E.s2 === '0.3' || (al && E.as2 === '0.3')) { const hp = pblk.rows[2], base = hp.fill; const w2 = mixed ? '0.3 / 5' : '0.3'; hp.fill = hp.refill = r => { base(r); s.text('G' + r, `מרבי ${w2} מיקרון ומעלה`); s.text('H' + r, `מותר ${w2} מיקרון ומעלה`); }; }
+    blocks.push(pblk);
     // temperature & humidity
     const env = [[rw, d.envRT, d.envRRH], ...(al ? [['מבואה', d.envAT, d.envARH]] : [])].filter(x => num(x[1]) !== null || num(x[2]) !== null);
     if (env.length) blocks.push(withText(rows(T.temp, env.map(([w, tt, rh]) => r => { s.text('B' + r, w); s.set('E' + r, num(tt) ?? ''); s.set('G' + r, num(rh) ?? ''); }))));

@@ -2,7 +2,7 @@
 // Template: דוח לדוגמה - מנדף ביולוגי Grade A - EU GMP Annex 1.xlsx
 import { fillTemplate, dmy, my, serial } from './excel.js';
 import { protoRows, findRow, layoutPages, overall, kit } from './layout.js';
-import { boxes } from './common.js';
+import { boxes, volText } from './common.js';
 import { SMOKE1001 } from '../forms/Form1001.jsx';
 
 const num = v => (String(v ?? '').trim() === '' || isNaN(+v) ? null : +v);
@@ -30,6 +30,7 @@ export async function buildBscAnnex(job) {
     s.set('H15', serial(d.TestDate)); s.set('H16', serial(job.IssuedAt || d.TestDate)); s.set('H17', serial(job.QaAt || job.IssuedAt || d.TestDate));
     s.text('F21', dmy(d.TestDate)); s.text('F22', pass ? my(d.ValidUntil) : 'פסול'); s.text('F24', job.ReportNo || '');
 
+    s.text('C100', `נפח הדגימה בכל נקודה – לפחות ${volText(1000)}: לפי נוסחה A.2 בתקן ISO 14644-1, 20 חלקיקים חלקי הגבול של הגודל הגדול שנבדק – 20 חלקיקים למ"ק בגודל 5 מיקרון ומעלה (Grade A), ולא פחות מ-2 ליטר ודקה אחת.`);
     // boxes
     boxes(b, job, 'מנדף ביולוגי'); delete b['תוצאת הבדיקה'];
     Object.assign(b, { 'כתובת': [d.Address, d.City].filter(Boolean).join(', '), 'דואר אלקטרוני': d.Email, 'קומה': d.Floor, 'מצב הבדיקה': hasOp ? 'שניהם' : 'מנוחה', 'רמת ניקיון מוגדרת': hasOp ? 'Grade A (מנוחה ועבודה)' : 'Grade A (מנוחה)', 'מנדף': `מנדף ביולוגי${d.UnitNo ? ` מס"ד ${d.UnitNo}` : ''} – אזור עבודה Grade A` });
