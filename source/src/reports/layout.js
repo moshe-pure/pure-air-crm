@@ -160,7 +160,7 @@ export function growRow(s, ctx, r, ht) {
   const foot = Math.min(...anchors.map(a => +a.match(/<xdr:from>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/)[1] + 1).filter(f => f > r));
   // the tallest empty row on this page (usually the filler above the footer)
   let best = null;
-  for (let n = r + 1; n < foot; n++) { const m = s.row(n); if (m && !/<c [^>]*>(<is>|<f>|<v>)/.test(m) && hOf(n) - delta >= 2 && (!best || hOf(n) > hOf(best))) best = n; }
+  for (let n = r + 1; n < foot; n++) { const m = s.row(n); if (m && !/^<row[^>]* hidden="1"/.test(m) && !/<c [^>]*>(<is>|<f>|<v>)/.test(m) && hOf(n) - delta >= 2 && (!best || hOf(n) > hOf(best))) best = n; }
   if (!best) return; // no room: leave the row as it is
   setH(best, hOf(best) - delta); setH(r, ht);
 }
