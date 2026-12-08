@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { clientName, fmtDate, today } from '../lib/util.js';
-import { ask } from '../lib/dialog.jsx';
+import { ask, askText } from '../lib/dialog.jsx';
 import Form1001, { evaluate1001, KEEP1001 } from '../forms/Form1001.jsx';
 import Form1101, { evaluate1101, KEEP1101 } from '../forms/Form1101.jsx';
 import Form0801, { evaluate0801, KEEP0801 } from '../forms/Form0801.jsx';
 import Form0901, { evaluate0901, KEEP0901 } from '../forms/Form0901.jsx';
 import { FormWO, Form1201, Form1401 } from '../forms/FormOther.jsx';
 import { addYear, addMonths } from '../forms/common.jsx';
+import { buildBsc, bscFileName, bscProblem } from '../reports/bsc.js';
+import { download } from '../reports/excel.js';
+
+// Company Excel report per form (more forms get templates step by step)
+const REPORTS = { '10-01': { build: buildBsc, name: bscFileName, problem: bscProblem } };
+const ST = s => (s === 'ממתין לאישור' ? 'ממתין להפקה' : s || 'טיוטה');
+const STEPS = ['טיוטה', 'ממתין להפקה', 'ממתין ל-QA', 'אושר'];
+const stCls = s => ({ 'ממתין להפקה': 'po', 'ממתין ל-QA': 'pb', 'אושר': 'pg' }[ST(s)] || 'pn');
 
 const testCheck = d => (!d.Conclusion ? 'יש לסמן מסקנה' : !d.TechSig ? 'חסרה חתימת הבודק' : null);
 export const FORMS = {
@@ -24,17 +32,20 @@ const mySig = () => { try { return JSON.parse(localStorage.getItem('pa_tech') ||
 
 export function ReportsList() {
   const { db } = useStore();
-  const list = db.jobs.filter(isForm).sort((a, b) => (b.Data?.TestDate || '').localeCompare(a.Data?.TestDate || ''));
+  const [tab, setTab] = useState('הכל');
+  const all = db.jobs.filter(isForm);
+  const list = all.filter(j => tab === 'הכל' || ST(j.Status) === tab).sort((a, b) => (b.Data?.TestDate || '').localeCompare(a.Data?.TestDate || ''));
   return (
     <>
       <div className="top"><h1>דוחות בדיקה – טפסי שטח</h1></div>
       <div className="ff-pick">{Object.entries(FORMS).map(([k, f]) => <a key={k} className="ff-card" href={`#/reports/new?form=${k}`}><small>{k === 'WO' ? 'טופס' : 'טופס ' + k}</small><b>{f.short}</b></a>)}</div>
+      <div className="ff-choice" style={{ marginBottom: 10 }}>{['הכל', ...STEPS].map(t => { const c = t === 'הכל' ? all.length : all.filter(j => ST(j.Status) === t).length; return <button key={t} type="button" className={'sm ' + (tab === t ? 'on' : '')} onClick={() => setTab(t)}>{t} ({c})</button>; })}</div>
       <div className="card">
         {list.length ? <table className="t"><thead><tr><th>תאריך</th><th>טופס</th><th>לקוח</th><th>יחידה</th><th>בודק</th><th>מסקנה</th><th>סטטוס</th></tr></thead><tbody>
           {list.map(j => <tr key={j.id} className="click" onClick={() => (location.hash = '#/reports/' + j.id)}>
             <td className="ltr">{fmtDate(j.Data?.TestDate)}</td><td>{j.FormType === 'WO' ? '' : j.FormType + ' · '}{FORMS[j.FormType]?.short}</td><td>{clientName(db, j.ClientId)}</td><td>{j.Data?.UnitNo || '—'}</td><td>{j.Data?.TechName || '—'}</td>
             <td>{j.Data?.Conclusion ? <span className={'pill ' + (j.Data.Conclusion === 'שמיש' ? 'pg' : 'pr')}>{j.Data.Conclusion}</span> : '—'}</td>
-            <td><span className={'pill ' + (j.Status === 'ממתין לאישור' ? 'po' : j.Status === 'אושר' ? 'pg' : 'pn')}>{j.Status || 'טיוטה'}</span></td></tr>)}
+            <td><span className={'pill ' + stCls(j.Status)}>{ST(j.Status)}</span></td></tr>)}
         </tbody></table> : <div className="empty">עוד אין טפסים. בחרו טופס למעלה כדי להתחיל.</div>}
       </div>
     </>
@@ -99,7 +110,7 @@ export function ReportEditor({ id, form }) {
   };
   const finish = async () => {
     const err = F.check(d); if (err) { toast(err); return; }
-    await saveNow({ Status: 'ממתין לאישור' }); toast('הטופס נשלח לאישור');
+    await saveNow({ Status: 'ממתין להפקה' }); toast('הטופס נשלח להפקת דוח');
   };
 
   return (
@@ -121,9 +132,51 @@ export function ReportEditor({ id, form }) {
         </div>
       )}
       {copied && <div className="banner noprint">נתוני המכשיר הועתקו מהבדיקה הקודמת ({copied}). נשאר רק למדוד.</div>}
-      {job.Status === 'ממתין לאישור' && <div className="banner noprint">הטופס נשלח לאישור. אפשר עדיין לתקן אותו.</div>}
+      {ex && ST(job.Status) !== 'טיוטה' && <Approval job={job} setJob={setJob} saveNow={saveNow} F={F} />}
+      {job.ReturnNote && ST(job.Status) === 'טיוטה' && <div className="banner noprint" style={{ background: 'var(--r2)', color: 'var(--r)' }}>הוחזר לתיקון: {job.ReturnNote}</div>}
       <F.C d={d} set={set} db={db} job={job} />
       {ex && <div className="noprint" style={{ marginTop: 16 }}><button className="btn r" onClick={async () => { if (await ask('למחוק את הטופס?')) { await remove('jobs', ex.id); location.hash = '#/reports'; } }}>מחיקת הטופס</button></div>}
+    </div>
+  );
+}
+
+// Approval chain: technician → office issues the report (הופק) → QA approves (נבדק QA)
+function Approval({ job, setJob, saveNow, F }) {
+  const { db, update, user, toast } = useStore();
+  const [busy, setBusy] = useState(false);
+  const st = ST(job.Status); const d = job.Data || {};
+  const R = REPORTS[job.FormType];
+  const me = user?.name || '';
+  const autoNo = () => { const t = (d.TestDate || today()).split('-'); const base = `PA${t[2]}${t[1]}${t[0]}`; const n = db.jobs.filter(j => (j.ReportNo || '').startsWith(base)).length + 1; return base + String(n).padStart(2, '0'); };
+  const excel = async () => {
+    const p = R.problem({ ...job, ReportNo: job.ReportNo || autoNo() }); if (p) { toast(p); return; }
+    setBusy(true);
+    try { download(await R.build({ ...job, ReportNo: job.ReportNo || autoNo() }), R.name(job)); } catch (e) { toast('שגיאה בהפקת הדוח: ' + e.message); }
+    setBusy(false);
+  };
+  const issue = async () => { await saveNow({ Status: 'ממתין ל-QA', IssuedBy: me, IssuedAt: today(), ReportNo: job.ReportNo || autoNo() }); toast('הדוח הופק ועבר לבדיקת QA'); };
+  const approve = async () => {
+    await saveNow({ Status: 'אושר', QaBy: me, QaAt: today() });
+    if (job.UnitId && db.units.find(u => u.id === job.UnitId)) await update('units', job.UnitId, { LastTest: d.TestDate, ValidUntil: d.ValidUntil, Result: d.Conclusion === 'שמיש' ? 'תקין' : 'לא תקין' });
+    toast('הדוח אושר. תוקף היחידה עודכן');
+  };
+  const back = async () => { const why = await askText('מה צריך לתקן?'); if (why === null || why === undefined) return; await saveNow({ Status: 'טיוטה', ReturnNote: why }); toast('הוחזר לטכנאי לתיקון'); };
+  return (
+    <div className="card noprint ff-appr">
+      <div className="ff-steps">{STEPS.map((s, i) => <span key={s} className={STEPS.indexOf(st) >= i ? 'done' : ''}>{i + 1}. {s}</span>)}</div>
+      <div className="ff-grid" style={{ marginTop: 10 }}>
+        <label className="ff-f"><span>מספר דו״ח</span><input className="f" value={job.ReportNo ?? ''} placeholder={autoNo()} onChange={e => setJob(j => ({ ...j, ReportNo: e.target.value }))} onBlur={() => saveNow({ ReportNo: job.ReportNo })} /></label>
+        <div className="ff-f"><span>בוצע</span><b>{d.TechName || '—'} · {fmtDate(d.TestDate)}</b></div>
+        <div className="ff-f"><span>הופק</span><b>{job.IssuedBy ? `${job.IssuedBy} · ${fmtDate(job.IssuedAt)}` : '—'}</b></div>
+        <div className="ff-f"><span>נבדק QA</span><b>{job.QaBy ? `${job.QaBy} · ${fmtDate(job.QaAt)}` : '—'}</b></div>
+      </div>
+      <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+        {R && <button className="btn" disabled={busy} onClick={excel}>{busy ? 'מכין…' : '⬇ הורדת הדוח (Excel)'}</button>}
+        {!R && F.test && <span className="muted">תבנית Excel לטופס הזה תתווסף בשלב הבא</span>}
+        {st === 'ממתין להפקה' && <button className="btn g" onClick={issue}>בדקתי – הדוח הופק, העבר ל־QA</button>}
+        {st === 'ממתין ל-QA' && <button className="btn g" onClick={approve}>אישור QA – הדוח מאושר</button>}
+        {st !== 'אושר' && <button className="btn r" onClick={back}>החזרה לטכנאי לתיקון</button>}
+      </div>
     </div>
   );
 }
