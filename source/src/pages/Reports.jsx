@@ -12,10 +12,12 @@ import { buildBsc, bscFileName, bscProblem } from '../reports/bsc.js';
 import { buildHood, hoodFileName, hoodProblem } from '../reports/hood.js';
 import { buildCleanroom, cleanroomFileName, cleanroomProblem } from '../reports/cleanroom.js';
 import { buildLaminar, laminarFileName, laminarProblem } from '../reports/laminar.js';
+import { buildAC, acFileName, acProblem } from '../reports/ac.js';
+import FormAC, { evaluateAC, KEEP_AC } from '../forms/FormAC.jsx';
 import { download } from '../reports/excel.js';
 
 // Company Excel report per form (more forms get templates step by step)
-const REPORTS = { '10-01': { build: buildBsc, name: bscFileName, problem: bscProblem }, '11-01': { build: buildHood, name: hoodFileName, problem: hoodProblem }, '08-01': { build: buildCleanroom, name: cleanroomFileName, problem: cleanroomProblem }, '09-01': { build: buildLaminar, name: laminarFileName, problem: laminarProblem } };
+const REPORTS = { '10-01': { build: buildBsc, name: bscFileName, problem: bscProblem }, '11-01': { build: buildHood, name: hoodFileName, problem: hoodProblem }, '08-01': { build: buildCleanroom, name: cleanroomFileName, problem: cleanroomProblem }, '09-01': { build: buildLaminar, name: laminarFileName, problem: laminarProblem }, 'AC': { build: buildAC, name: acFileName, problem: acProblem } };
 const ST = s => (s === 'ממתין לאישור' ? 'ממתין להפקה' : s || 'טיוטה');
 const STEPS = ['טיוטה', 'ממתין להפקה', 'ממתין ל-QA', 'אושר'];
 const stCls = s => ({ 'ממתין להפקה': 'po', 'ממתין ל-QA': 'pb', 'אושר': 'pg' }[ST(s)] || 'pn');
@@ -27,6 +29,7 @@ export const FORMS = {
   '09-01': { title: 'יחידה למינרית', short: 'יחידה למינרית', C: Form0901, ev: evaluate0901, keep: KEEP0901, check: testCheck, test: true },
   '10-01': { title: 'מנדף ביולוגי', short: 'מנדף ביולוגי', C: Form1001, ev: evaluate1001, keep: KEEP1001, check: testCheck, test: true },
   '11-01': { title: 'מנדף כימי / פחם פעיל / עמדת שאיבה / זרוע יניקה', short: 'מנדף כימי', C: Form1101, ev: evaluate1101, keep: KEEP1101, check: testCheck, test: true },
+  'AC': { title: 'חדר בבית חולים – נוהל AC-01', short: 'בית חולים AC-01', C: FormAC, ev: evaluateAC, keep: KEEP_AC, check: testCheck, test: true },
   '12-01': { title: 'ביצוע חיטוי במי חמצן', short: 'חיטוי במי חמצן', C: Form1201, keep: [], check: d => (!d.ApproverSig ? 'חסרה חתימת המאשר' : null) },
   '14-01': { title: 'אישור ביצוע עבודה', short: 'אישור ביצוע עבודה', C: Form1401, keep: [], check: d => (!d.ClientSig ? 'חסרה חתימת הלקוח' : null) },
 };
@@ -59,7 +62,7 @@ function prefill(db, clientId, unitId) {
   const c = db.clients.find(x => x.id === clientId) || {};
   const u = db.units.find(x => x.id === unitId) || {};
   const p = db.contacts.find(x => x.ClientId === clientId && x.IsPrimary) || db.contacts.find(x => x.ClientId === clientId) || {};
-  return { Client: c.Title || '', Address: c.Address || '', City: c.City || '', Phone: p.Phone || c.Phone || '', Email: p.Email || c.Email || '', Contact: p.Title || '', Dept: u.Dept || '', Building: u.Building || '', Floor: u.Floor || '', Room: u.Room || '', UnitNo: u.Serial || u.Title || '', ClientNo: u.ClientNo || '', Model: u.Model || '', Maker: u.Maker || '' };
+  return { Client: c.Title || '', Address: c.Address || '', City: c.City || '', Phone: p.Phone || c.Phone || '', Email: p.Email || c.Email || '', Contact: p.Title || '', Dept: u.Dept || '', Building: u.Building || '', Floor: u.Floor || '', Room: u.Room || '', UnitNo: u.Serial || u.Title || '', ClientNo: u.ClientNo || '', Model: u.Model || '', Maker: u.Maker || '', ...(u.Title && /AC-01/.test(u.Standard || '') ? { RoomName: u.Title } : {}) };
 }
 
 export function ReportEditor({ id, form, clientId, unitId, jobId }) {
