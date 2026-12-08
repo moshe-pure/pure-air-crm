@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { clientName, fmtDate, today } from '../lib/util.js';
 import { ask } from '../lib/dialog.jsx';
-import Form1001, { evaluate1001 } from '../forms/Form1001.jsx';
-import Form1101, { evaluate1101 } from '../forms/Form1101.jsx';
+import Form1001, { evaluate1001, KEEP1001 } from '../forms/Form1001.jsx';
+import Form1101, { evaluate1101, KEEP1101 } from '../forms/Form1101.jsx';
 import { addYear } from '../forms/common.jsx';
 
 export const FORMS = {
-  '10-01': { title: 'מנדף ביולוגי', C: Form1001, ev: evaluate1001, unitMatch: /ביולוג/ },
-  '11-01': { title: 'מנדף כימי / פחם פעיל / עמדת שאיבה / זרוע יניקה', C: Form1101, ev: evaluate1101, unitMatch: /כימי|פחם|שאיבה|יניקה/ },
+  '10-01': { title: 'מנדף ביולוגי', C: Form1001, ev: evaluate1001, keep: KEEP1001, unitMatch: /ביולוג/ },
+  '11-01': { title: 'מנדף כימי / פחם פעיל / עמדת שאיבה / זרוע יניקה', C: Form1101, ev: evaluate1101, keep: KEEP1101, unitMatch: /כימי|פחם|שאיבה|יניקה/ },
 };
 const isForm = j => j.Type === 'fieldform';
+const mySig = () => { try { return JSON.parse(localStorage.getItem('pa_tech') || '{}'); } catch { return {}; } };
 
 export function ReportsList() {
   const { db } = useStore();
@@ -40,8 +41,9 @@ function prefill(db, clientId, unitId) {
 export function ReportEditor({ id, form }) {
   const { db, add, update, remove, user, toast } = useStore();
   const ex = id ? db.jobs.find(j => j.id === id) : null;
-  const [job, setJob] = useState(() => ex || { Type: 'fieldform', FormType: form || '10-01', ClientId: '', UnitId: '', Status: 'טיוטה', Data: { TestDate: today(), ValidUntil: addYear(today()), TechName: user?.name || '' } });
+  const [job, setJob] = useState(() => ex || { Type: 'fieldform', FormType: form || '10-01', ClientId: '', UnitId: '', Status: 'טיוטה', Data: { TestDate: today(), ValidUntil: addYear(today()), TechName: mySig().name || user?.name || '', TechSig: mySig().sig || '' } });
   const [saved, setSaved] = useState(true);
+  const [copied, setCopied] = useState('');
   const timer = useRef(null);
   const F = FORMS[job.FormType];
   const d = job.Data || {};
@@ -55,11 +57,29 @@ export function ReportEditor({ id, form }) {
     return () => clearTimeout(timer.current);
   }, [job]); // eslint-disable-line
 
+  const sug = F ? F.ev(d).overall : null;
+  useEffect(() => {
+    if (d.ConcManual || sug === null) return;
+    const v = sug ? 'שמיש' : 'אינו שמיש';
+    if (d.Conclusion !== v) set('Conclusion', v);
+  }, [sug]); // eslint-disable-line
+  useEffect(() => { if (d.TechSig) try { localStorage.setItem('pa_tech', JSON.stringify({ name: d.TechName || '', sig: d.TechSig })); } catch {} }, [d.TechSig]);
+
+  // After typing a velocity like 0.45 — jump to the next point; Enter also jumps
+  const nextInput = el => { const all = [...document.querySelectorAll('.ff input.f:not([type=date])')]; const i = all.indexOf(el); if (i >= 0 && all[i + 1]) { all[i + 1].focus(); all[i + 1].select?.(); } };
+  const onInput = e => { const t = e.target; if (t.classList?.contains('v') && /^\d\.\d\d$/.test(t.value)) nextInput(t); };
+  const onKey = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); nextInput(e.target); } };
+
   if (id && !ex) return <div className="card empty">הטופס לא נמצא</div>;
   if (!F) return <div className="card empty">טופס לא מוכר</div>;
 
   const units = db.units.filter(u => u.ClientId === job.ClientId);
-  const pick = (clientId, unitId) => setJob(j => ({ ...j, ClientId: clientId, UnitId: unitId, Data: { ...j.Data, ...prefill(db, clientId, unitId) } }));
+  const pick = (clientId, unitId) => {
+    const last = unitId ? db.jobs.filter(j => isForm(j) && j.UnitId === unitId && j.FormType === job.FormType).sort((a, b) => (b.Data?.TestDate || '').localeCompare(a.Data?.TestDate || ''))[0] : null;
+    const carry = {}; if (last) F.keep.forEach(k => { if (last.Data?.[k] !== undefined) carry[k] = last.Data[k]; });
+    setCopied(last ? fmtDate(last.Data?.TestDate) : '');
+    setJob(j => ({ ...j, ClientId: clientId, UnitId: unitId, Data: { ...j.Data, ...prefill(db, clientId, unitId), ...carry } }));
+  };
   const saveNow = async (extra = {}) => {
     const rec = { ...job, ...extra }; delete rec.id;
     if (!rec.ClientId) { toast('יש לבחור לקוח'); return; }
@@ -73,7 +93,7 @@ export function ReportEditor({ id, form }) {
   };
 
   return (
-    <div className="ff">
+    <div className="ff" onInput={onInput} onKeyDown={onKey}>
       <div className="top noprint">
         <h1>טופס {job.FormType} · {F.title}</h1><span className="sp" />
         <span className="muted">{ex ? (saved ? 'נשמר ✓' : 'שומר…') : ''}</span>
@@ -90,6 +110,7 @@ export function ReportEditor({ id, form }) {
           </div>
         </div>
       )}
+      {copied && <div className="banner noprint">נתוני המכשיר הועתקו מהבדיקה הקודמת ({copied}). נשאר רק למדוד.</div>}
       {job.Status === 'ממתין לאישור' && <div className="banner noprint">הטופס נשלח לאישור. אפשר עדיין לתקן אותו.</div>}
       <F.C d={d} set={set} />
       {ex && <div className="noprint" style={{ marginTop: 16 }}><button className="btn r" onClick={async () => { if (await ask('למחוק את הטופס?')) { await remove('jobs', ex.id); location.hash = '#/reports'; } }}>מחיקת הטופס</button></div>}
