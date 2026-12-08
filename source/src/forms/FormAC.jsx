@@ -31,6 +31,7 @@ export const AC_ROOMS = [
   { k: 'radio', sec: '5.3.9', t: 'מעבדת רדיו-איזוטופים', ach: 10, oa: 6, p: { sign: -1, min: 10, max: 20, vs: 'חלל סמוך' }, temp: '20 / 22', freq: 'annual' },
   { k: 'autopsy', sec: '5.4', t: 'חדר נתיחת גופות', ach: 10, oa: 8, p: { sign: -1, min: 10, max: 20, vs: 'חלל סמוך' }, temp: '20 / 22', freq: 'annual', zone: { min: 0.25, max: 0.38, at: 'מעל שולחן הנתיחה', src: '50-75 FPM' } },
   { k: 'gastro', sec: '19.15', t: 'חדר גסטרוסקופיה / קולונוסקופיה', ach: 15, oa: 3, p: { sign: -1, vs: 'חלל סמוך' }, temp: '22 / 22', freq: null },
+  { k: 'gastrorec', sec: '19.15', t: 'חדר התאוששות והכנה – גסטרוסקופיה / קולונוסקופיה', ach: 10, oa: 3, p: null, temp: '23 / 22', freq: null },
   { k: 'endo', sec: '19.16', t: 'חדר שטיפת אנדוסקופים', ach: 20, oa: 10, p: { sign: -1, vs: 'חלל סמוך' }, temp: '22 / 22', freq: null },
   { k: 'iod', sec: '19.2', t: 'חדר יוד', ach: 10, oa: 2, p: { sign: -1, vs: 'חלל סמוך' }, temp: '23 / 23', freq: null },
   { k: 'ward', sec: '19.1', t: 'חדר אשפוז', ach: 10, oa: 2, p: null, temp: '23 / 23', freq: null },
