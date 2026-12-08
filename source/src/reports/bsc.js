@@ -24,39 +24,43 @@ export function buildBsc(job) {
   const n = d.Width === '1.5' ? 10 : d.Width === '1.8' ? 12 : 6;
   const pts = Array.from({ length: n }, (_, i) => blank(d['sv' + i]));
   const place = [...pts, ...Array(Math.max(0, (n > 8 ? 12 : 8) - n)).fill('N/A')];
+  const pass = d.Conclusion === 'שמיש';
   const loc = [d.Building && `בניין ${d.Building}`, d.Floor && `קומה ${d.Floor}`, d.Room && `חדר ${d.Room}`].filter(Boolean).join(' · ') || d.City || '';
 
   return fillTemplate('/templates/bsc-en12469.xlsx', (s, b) => {
     // Cover
-    s.set('C9', `מס"ד ${d.UnitNo || ''}`);
-    s.set('C11', d.Client || '');
-    s.set('C12', loc);
-    s.set('D15', d.TechName || '');
+    s.text('C9', `מס"ד ${d.UnitNo || ''}`);
+    s.text('C11', d.Client || '');
+    s.text('C12', loc);
+    s.text('D15', d.TechName || '');
     // dates as text so they never turn into ### in the narrow cover column
-    s.set('H15', dmy(d.TestDate));
-    s.set('H16', dmy(job.IssuedAt || d.TestDate));
-    s.set('H17', dmy(job.QaAt || job.IssuedAt || d.TestDate));
-    s.set('C21', `תאריך הבדיקה: ${dmy(d.TestDate)}`);
-    s.set('C22', `תאריך הבדיקה הבאה: ${my(d.ValidUntil)}`);
-    s.set('C24', `מספר דו"ח: ${job.ReportNo || ''}`);
-    s.set('B89', `אפיון המנדף: מנדף ביולוגי מס"ד ${d.UnitNo || ''}`);
+    s.text('H15', dmy(d.TestDate));
+    s.text('H16', dmy(job.IssuedAt || d.TestDate));
+    s.text('H17', dmy(job.QaAt || job.IssuedAt || d.TestDate));
+    s.text('C21', `תאריך הבדיקה: ${dmy(d.TestDate)}`);
+    s.text('C22', `תאריך הבדיקה הבאה: ${my(d.ValidUntil)}`);
+    s.text('C24', `מספר דו"ח: ${job.ReportNo || ''}`);
+    s.text('B89', `אפיון המנדף: מנדף ביולוגי מס"ד ${d.UnitNo || ''}`);
 
     // Detail boxes
     Object.assign(b, {
       'שם הלקוח / החברה': d.Client, 'כתובת למשלוח דואר': [d.Address, d.City].filter(Boolean).join(', '), 'איש קשר': d.Contact, 'טלפון': d.Phone,
       'דואר אלקטרוני (משלוח הדו"ח)': d.Email, 'סוג ציוד / דגם': d.Model || 'מנדף ביולוגי', 'תוצרת': d.Maker, "מס' סידורי": d.UnitNo,
       'כתובת': [d.Address, d.City].filter(Boolean).join(', '), 'בניין': d.Building, 'קומה': d.Floor, 'מחלקה': d.Dept, 'חדר': d.Room, "מס' לקוח": d.ClientNo,
-      'יחידה פעילה': 'כן', 'תאריך הבדיקה': dmy(d.TestDate), 'בתוקף עד': my(d.ValidUntil), 'מבצע הבדיקה': d.TechName, 'תוצאת הבדיקה': d.Conclusion === 'שמיש' ? 'תקין' : 'לא תקין',
+      'יחידה פעילה': 'כן', 'תאריך הבדיקה': dmy(d.TestDate), 'מבצע הבדיקה': d.TechName,
+      // failed unit: red boxes and "פסול" (never green)
+      'בתוקף עד': pass ? my(d.ValidUntil) : { v: 'פסול', fill: 'FFC7CE', line: 'C00000' },
+      'תוצאת הבדיקה': pass ? 'תקין' : { v: 'לא תקין', fill: 'FFC7CE', line: 'C00000' },
     });
 
     // Filters
-    s.set('D112', NA(d.hepaSupSku)); s.set('I112', NA(d.hepaSupQty)); s.set('D113', NA(d.hepaExhSku)); s.set('I113', NA(d.hepaExhQty));
+    s.text('D112', NA(d.hepaSupSku)); s.set('I112', NA(d.hepaSupQty)); s.text('D113', NA(d.hepaExhSku)); s.set('I113', NA(d.hepaExhQty));
     ['F', 'G', 'H'].forEach(c => { s.set(c + '112', 'N/A'); s.set(c + '113', 'N/A'); });
     s.set('D118', WIDTH_MM[d.Width] || 'N/A'); s.set('D119', 'N/A');
-    s.set('D120', d.SpeedA && d.SpeedB ? `${d.SpeedA} מתוך ${d.SpeedB}` : 'N/A');
-    s.set('H118', +d.UvQty > 0 ? 'קיימת' : 'N/A');
-    s.set('H119', d.g5 ? 'קיימת' : 'N/A');
-    s.set('H120', d.Gauge ? `${d.Gauge}${d.GaugeUnit ? ' ' + d.GaugeUnit : ''}` : 'N/A');
+    s.text('D120', d.SpeedA && d.SpeedB ? `${d.SpeedA} מתוך ${d.SpeedB}` : 'N/A');
+    s.text('H118', +d.UvQty > 0 ? 'קיימת' : 'N/A');
+    s.text('H119', d.g5 ? 'קיימת' : 'N/A');
+    s.text('H120', d.Gauge ? `${d.Gauge}${d.GaugeUnit ? ' ' + d.GaugeUnit : ''}` : 'N/A');
 
     // General check: שלמות, מפוחים, מסננים, פתח חזיתי, UV, התרעה
     s.set('G129', ok(d.g0)); s.set('G130', ok(d.g2)); s.set('G131', ok(d.g3)); s.set('G132', ok(d.g1));
@@ -92,7 +96,7 @@ export function buildBsc(job) {
     // Smoke
     [0, 1, 2, 3].forEach(i => s.set('G' + (194 + i), ok(d['s' + i])));
     // Notes and recommendation
-    s.set('B204', d.Notes || 'N/A');
-    s.set('B212', `בדיקה תקופתית חוזרת אחת לשנה – עד ${my(d.ValidUntil)}.`);
+    s.text('B204', d.Notes || 'N/A');
+    s.text('B212', pass ? `בדיקה תקופתית חוזרת אחת לשנה – עד ${my(d.ValidUntil)}.` : 'יש לתקן את הליקויים ולבצע בדיקה חוזרת לפני השימוש במנדף.');
   });
 }

@@ -14,13 +14,14 @@ export class Sheet {
   constructor(xml) { this.x = xml; }
   cellRe(ref) { return new RegExp(`<c r="${ref}"((?: [^>]*?)?)(?:/>|>[\\s\\S]*?</c>)`); }
   // value: number → number cell; string → text; '' / null → empty cell (style kept)
-  set(ref, v) {
+  text(ref, v) { this.set(ref, v, true); }
+  set(ref, v, asText = false) {
     const re = this.cellRe(ref); const m = this.x.match(re);
     if (!m) throw new Error('תא לא נמצא בתבנית: ' + ref);
     const s = (m[1].match(/ s="\d+"/) || [''])[0];
     let c;
     if (v === '' || v === null || v === undefined) c = `<c r="${ref}"${s}/>`;
-    else if (isNum(v)) c = `<c r="${ref}"${s} t="n"><v>${Number(v)}</v></c>`;
+    else if (!asText && isNum(v)) c = `<c r="${ref}"${s} t="n"><v>${Number(v)}</v></c>`;
     else c = `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
     this.x = this.x.replace(re, c);
   }
@@ -47,9 +48,13 @@ export function setBoxes(xml, map) {
     if (ts.length < 2) return sp;
     const label = unesc(ts[0][1]);
     if (!(label in map)) return sp;
-    const v = map[label] === '' || map[label] === null || map[label] === undefined ? 'N/A' : String(map[label]);
+    const e = map[label] && typeof map[label] === 'object' ? map[label] : { v: map[label] };
+    const v = e.v === '' || e.v === null || e.v === undefined ? 'N/A' : String(e.v);
     const t = ts[1]; const at = t.index;
-    return sp.slice(0, at) + `<a:t>${esc(v)}</a:t>` + sp.slice(at + t[0].length);
+    let out = sp.slice(0, at) + `<a:t>${esc(v)}</a:t>` + sp.slice(at + t[0].length);
+    // optional colours: first srgbClr = box fill, second = box outline
+    if (e.fill) { let k = 0; out = out.replace(/<a:srgbClr val="\w+"/g, m => (k++ === 0 ? `<a:srgbClr val="${e.fill}"` : k === 2 && e.line ? `<a:srgbClr val="${e.line}"` : m)); }
+    return out;
   });
 }
 
@@ -62,9 +67,10 @@ export async function fillTemplate(url, fn) {
   let drawing = zip.file(dp) ? await zip.file(dp).async('string') : null;
   const boxes = {};
   fn(sh, boxes);
-  zip.file(sp, sh.x);
-  if (drawing) zip.file(dp, setBoxes(drawing, boxes));
-  return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  zip.file(sp, sh.x, { createFolders: false });
+  if (drawing) zip.file(dp, setBoxes(drawing, boxes), { createFolders: false });
+  Object.keys(zip.files).forEach(k => { if (zip.files[k].dir) zip.remove(k); });
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
 export function download(blob, name) {
