@@ -64,12 +64,15 @@ export async function fillTemplate(url, fn, media = {}) {
   const zip = await JSZip.loadAsync(await res.arrayBuffer());
   const sp = 'xl/worksheets/sheet1.xml', dp = 'xl/drawings/drawing1.xml';
   const sh = new Sheet(await zip.file(sp).async('string'));
-  let drawing = zip.file(dp) ? await zip.file(dp).async('string') : null;
+  const ctx = { drawing: zip.file(dp) ? await zip.file(dp).async('string') : null, wb: await zip.file('xl/workbook.xml').async('string'), styles: await zip.file('xl/styles.xml').async('string'), media: {} };
   const boxes = {};
-  fn(sh, boxes);
+  await fn(sh, boxes, ctx);
   zip.file(sp, sh.x, { createFolders: false });
-  if (drawing) zip.file(dp, setBoxes(drawing, boxes), { createFolders: false });
-  for (const [part, src] of Object.entries(media)) { const r = await fetch(src, { cache: 'no-store' }); if (!r.ok) throw new Error('תמונה חסרה: ' + src); zip.file(part, await r.arrayBuffer(), { createFolders: false }); }
+  zip.file('xl/workbook.xml', ctx.wb, { createFolders: false });
+  zip.file('xl/styles.xml', ctx.styles, { createFolders: false });
+  Object.assign(media, ctx.media);
+  if (ctx.drawing) zip.file(dp, setBoxes(ctx.drawing, boxes), { createFolders: false });
+  for (const [part, src] of Object.entries(media)) { if (src instanceof Blob || src instanceof ArrayBuffer) { zip.file(part, src, { createFolders: false }); continue; } const r = await fetch(src, { cache: 'no-store' }); if (!r.ok) throw new Error('תמונה חסרה: ' + src); zip.file(part, await r.arrayBuffer(), { createFolders: false }); }
   // a stale calculation chain makes Excel ask to repair the file
   if (zip.file('xl/calcChain.xml')) {
     zip.remove('xl/calcChain.xml');
