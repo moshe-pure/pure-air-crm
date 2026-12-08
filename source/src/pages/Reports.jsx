@@ -10,10 +10,11 @@ import { FormWO, Form1201, Form1401 } from '../forms/FormOther.jsx';
 import { addYear, addMonths } from '../forms/common.jsx';
 import { buildBsc, bscFileName, bscProblem } from '../reports/bsc.js';
 import { buildHood, hoodFileName, hoodProblem } from '../reports/hood.js';
+import { buildCleanroom, cleanroomFileName, cleanroomProblem } from '../reports/cleanroom.js';
 import { download } from '../reports/excel.js';
 
 // Company Excel report per form (more forms get templates step by step)
-const REPORTS = { '10-01': { build: buildBsc, name: bscFileName, problem: bscProblem }, '11-01': { build: buildHood, name: hoodFileName, problem: hoodProblem } };
+const REPORTS = { '10-01': { build: buildBsc, name: bscFileName, problem: bscProblem }, '11-01': { build: buildHood, name: hoodFileName, problem: hoodProblem }, '08-01': { build: buildCleanroom, name: cleanroomFileName, problem: cleanroomProblem } };
 const ST = s => (s === 'ממתין לאישור' ? 'ממתין להפקה' : s || 'טיוטה');
 const STEPS = ['טיוטה', 'ממתין להפקה', 'ממתין ל-QA', 'אושר'];
 const stCls = s => ({ 'ממתין להפקה': 'po', 'ממתין ל-QA': 'pb', 'אושר': 'pg' }[ST(s)] || 'pn');
@@ -86,7 +87,7 @@ export function ReportEditor({ id, form, clientId, unitId, jobId }) {
     const v = sug ? 'שמיש' : 'אינו שמיש';
     if (d.Conclusion !== v) set('Conclusion', v);
   }, [sug]); // eslint-disable-line
-  useEffect(() => { if (F?.test && d.TestDate) { const v = d.Grade === 'A' ? addMonths(d.TestDate, 6) : addYear(d.TestDate); if (d.ValidUntil !== v) set('ValidUntil', v); } }, [d.Grade]); // eslint-disable-line
+  useEffect(() => { if (F?.test && d.TestDate) { const v = /^[AB]$/.test(d.Grade || '') ? addMonths(d.TestDate, 6) : addYear(d.TestDate); if (d.ValidUntil !== v) set('ValidUntil', v); } }, [d.Grade]); // eslint-disable-line
   useEffect(() => { if (d.TechSig) try { localStorage.setItem('pa_tech', JSON.stringify({ name: d.TechName || '', sig: d.TechSig })); } catch {} }, [d.TechSig]);
 
   // After typing a velocity like 0.45 — jump to the next point; Enter also jumps
