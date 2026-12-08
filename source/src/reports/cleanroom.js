@@ -23,7 +23,7 @@ export function cleanroomProblem(job) {
 export const cleanroomFileName = job => { const d = job.Data || {}; return `דוח ${roomWord(d)} ${classLabel(d)} ${d.Room || ''} ${dmy(d.TestDate).replace(/\//g, '.')}.xlsx`.replace(/\s+/g, ' '); };
 
 // The finished room drawing, centred on a white page the size of the template picture
-async function mapImage(src) {
+export async function mapImage(src) {
   const W = 3000, H = 3540; const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   if (src) {
