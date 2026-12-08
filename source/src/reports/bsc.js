@@ -60,7 +60,7 @@ export function buildBsc(job) {
     s.text('D120', d.SpeedA && d.SpeedB ? `${d.SpeedA} מתוך ${d.SpeedB}` : 'N/A');
     s.text('H118', +d.UvQty > 0 ? 'קיימת' : 'N/A');
     s.text('H119', d.g5 ? 'קיימת' : 'N/A');
-    s.text('H120', d.Gauge ? `${d.Gauge}${d.GaugeUnit ? ' ' + d.GaugeUnit : ''}` : 'N/A');
+    s.text('H120', d.Gauge ? `\u200E${d.Gauge}${d.GaugeUnit ? ' ' + d.GaugeUnit : ''}` : 'N/A'); // LRM keeps "250 PA" in the right order in an RTL cell
 
     // General check: שלמות, מפוחים, מסננים, פתח חזיתי, UV, התרעה
     s.set('G129', ok(d.g0)); s.set('G130', ok(d.g2)); s.set('G131', ok(d.g3)); s.set('G132', ok(d.g1));
@@ -87,6 +87,7 @@ export function buildBsc(job) {
       s.setMerges(['B155:C155', 'D155:E155', 'F155:I155', 'B156:C156', 'D156:E156', 'F156:I156'],
         ['B155:C155', 'D155:E155', 'F155:G155', 'H155:I155', 'B156:C156', 'D156:E156', 'F156:G156', 'H156:I156', 'B157:C157', 'D157:E157', 'F157:I157', 'B158:C158', 'D158:E158', 'F158:I158']);
       ['B208', 'B213'].forEach(r => s.formula(r, s.getFormula(r).replace('COUNTIF(D156,-1)', 'COUNTIF(D158,-1)')));
+      s.x = s.x.replace('<conditionalFormatting sqref="D156">', '<conditionalFormatting sqref="D158">'); // green/red result colour follows the moved result cell
     }
 
     // Inflow
