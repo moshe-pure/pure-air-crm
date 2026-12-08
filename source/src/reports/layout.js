@@ -111,6 +111,16 @@ export function layoutPages(s, ctx, P0, blocks, P) {
   const pics = []; pageStarts.forEach((p, i) => { const f = (pageStarts[i + 1] || last + 1) - 1; pics.push(shift(logoA, p - P0), shift(footA, f - F0)); });
   ctx.drawing = ctx.drawing.replace('</xdr:wsDr>', pics.join('') + '</xdr:wsDr>');
 
+  // 6b. other pictures in the results area (e.g. a points diagram) move with their rows
+  ctx.drawing = ctx.drawing.replace(/<xdr:(oneCellAnchor|twoCellAnchor)[^>]*>[\s\S]*?<\/xdr:\1>/g, a => {
+    if (/name="(לוגו|פרטי החברה)/.test(a)) return a;
+    const old = +a.match(/<xdr:from>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/)[1] + 1;
+    if (old < P0) return a;
+    const i = out.findIndex(o => o.p === old); if (i < 0) return '';
+    const dlt = P0 + i - old;
+    return a.replace(/<xdr:row>(\d+)<\/xdr:row>/g, (m, n) => `<xdr:row>${+n + dlt}</xdr:row>`);
+  });
+
   // 7. fill values now that the rows exist
   placed.forEach(({ r: rr, row }) => row.fill && row.fill(rr));
   return { last, pages: pageStarts.length };
