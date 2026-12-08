@@ -17,7 +17,7 @@ import { buildGB, gbFileName, gbProblem } from '../reports/gb.js';
 import { buildCA, caFileName, caProblem } from '../reports/ca.js';
 import FormCA, { evaluateCA, KEEP_CA } from '../forms/FormCA.jsx';
 import FormGB, { evaluateGB, KEEP_GB } from '../forms/FormGB.jsx';
-import FormAC, { evaluateAC, KEEP_AC } from '../forms/FormAC.jsx';
+import FormAC, { evaluateAC, KEEP_AC, acRoom } from '../forms/FormAC.jsx';
 import { download } from '../reports/excel.js';
 
 // Company Excel report per form (more forms get templates step by step)
@@ -97,7 +97,7 @@ export function ReportEditor({ id, form, clientId, unitId, jobId }) {
     const v = sug ? 'שמיש' : 'אינו שמיש';
     if (d.Conclusion !== v) set('Conclusion', v);
   }, [sug]); // eslint-disable-line
-  useEffect(() => { if (F?.test && d.TestDate) { const v = /^[AB]$/.test(d.Grade || '') ? addMonths(d.TestDate, 6) : addYear(d.TestDate); if (d.ValidUntil !== v) set('ValidUntil', v); } }, [d.Grade]); // eslint-disable-line
+  useEffect(() => { if (F?.test && d.TestDate) { const semi = /^[AB]$/.test(d.Grade || '') || (job.FormType === 'AC' && acRoom(d)?.freq === 'semi'); const v = semi ? addMonths(d.TestDate, 6) : addYear(d.TestDate); if (d.ValidUntil !== v) set('ValidUntil', v); } }, [d.Grade, d.AcRoom]); // eslint-disable-line
   useEffect(() => { if (d.TechSig) try { localStorage.setItem('pa_tech', JSON.stringify({ name: d.TechName || '', sig: d.TechSig })); } catch {} }, [d.TechSig]);
 
   // After typing a velocity like 0.45 — jump to the next point; Enter also jumps

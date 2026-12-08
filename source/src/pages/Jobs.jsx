@@ -14,7 +14,7 @@ const isForm = j => j.Type === 'fieldform';
 // Which field form tests which unit
 export function formFor(u) {
   const t = `${u.UnitType || ''} ${u.Title || ''}`;
-  if (/AC-01/.test(u.Standard || '') || /ניתוח|בידוד|טיפול נמרץ|אשפוז|IVF|התאוששות|ברונכו|אנדוסקו|כוויות/.test(t)) return 'AC';
+  if (/AC-01/.test(u.Standard || '') || /ניתוח|בידוד|טיפול נמרץ|אשפוז|IVF|התאוששות|ברונכו|אנדוסקו|כוויות|הכנת תרופות|ציטו|חדר חיות|רדיו|נתיחה|הקפאה/.test(t)) return 'AC';
   if (/כפפות|איזולטור/.test(t)) return 'GB';
   if (/אוויר דחוס|חנקן|8573/.test(t + (u.Standard || ''))) return 'CA';
   if (/ביולוג/.test(t)) return '10-01';
