@@ -107,3 +107,8 @@ input.f:focus,select.f:focus,textarea.f:focus{outline:2px solid #9cc3ef;border-c
 .ff-print-h{display:none}
 @media (max-width:700px){.ff-li{grid-template-columns:1fr}}
 @media print{.ff-print-h{display:block;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px;font-size:14px}.ff-sec{border:1px solid #000;border-radius:0;padding:8px 10px;margin-bottom:6px}.ff-choice button{display:none}.ff-choice button.on{display:inline-block;background:#fff!important;color:#000!important;border:1.5px solid #000}.ff-n{background:#fff;color:#000;border:1.5px solid #000}.pill{border:1px solid #000;background:#fff!important;color:#000!important}.banner{display:none}.ff-sig canvas{border:1px solid #000}}
+
+.ff-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+.ff-card{display:flex;flex-direction:column;gap:4px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:16px;text-decoration:none;color:var(--ink);min-height:84px;justify-content:center}
+.ff-card:hover,.ff-card:active{border-color:var(--b);background:var(--b2)}
+.ff-card small{color:var(--mut);font-weight:700}.ff-card b{font-size:18px}
