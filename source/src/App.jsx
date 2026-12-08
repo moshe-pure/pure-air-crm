@@ -13,12 +13,13 @@ import Catalog from './pages/Catalog.jsx';
 import Soon from './pages/Soon.jsx';
 import { ReportsList, ReportEditor } from './pages/Reports.jsx';
 import { JobsList, JobEditor, Schedule } from './pages/Jobs.jsx';
+import Instruments from './pages/Instruments.jsx';
 import { Dialogs } from './lib/dialog.jsx';
 
 const NAV = [
   ['#/', 'לוח בקרה'], ['#/clients', 'לקוחות'], ['#/units', 'יחידות ותוקפים'], ['#/quotes', 'הצעות מחיר'],
   ['#/jobs', 'הזמנות ועבודות'], ['#/schedule', 'יומן שיבוץ'], ['#/reports', 'דוחות בדיקה'], ['#/projects', 'פרויקטים', 1],
-  ['#/stock', 'רכש ומלאי', 1], ['#/finance', 'כספים וגבייה', 1], ['#/instruments', 'מכשירים וכיולים', 1], ['#/quality', 'איכות', 1],
+  ['#/stock', 'רכש ומלאי', 1], ['#/finance', 'כספים וגבייה', 1], ['#/instruments', 'מכשירים וכיולים'], ['#/quality', 'איכות', 1],
   ['#/portal', 'פורטל לקוח', 1], ['#/tenders', 'מכרזים', 1], ['#/ai', 'עוזר חכם', 1], ['#/catalog', 'קטלוג ומחירון'],
 ];
 
@@ -50,6 +51,7 @@ export default function App() {
   else if (parts[0] === 'jobs' && parts[1]) page = <JobEditor key={parts[1]} id={parts[1]} />;
   else if (parts[0] === 'jobs') page = <JobsList />;
   else if (parts[0] === 'schedule') page = <Schedule />;
+  else if (parts[0] === 'instruments') page = <Instruments />;
   else if (parts[0] === 'reports' && parts[1]) page = <ReportEditor key={parts[1]} id={parts[1]} />;
   else if (parts[0] === 'reports') page = <ReportsList />;
   else if (parts[0] === 'catalog') page = <Catalog />;
