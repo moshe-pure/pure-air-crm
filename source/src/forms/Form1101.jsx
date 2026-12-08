@@ -17,18 +17,25 @@ function reqFor(d, row) {
 
 export const KEEP1101 = ['DevType', 'Control', 'SpeedA', 'SpeedB', 'Hours', 'Gauge', 'GaugeUnit', 'CarbonSku', 'HepaSku', 'Restricted', 'ClientReq'];
 
+const GEN = { 'מנדף פחם פעיל': ['מצב כללי של המנדף', 'מערכת הסינון (מסנני פחם פעיל)', 'מונה שעות ומערכת התרעה', 'מערכות השירות'] };
+const GEN_DEFAULT = ['מצב כללי של המנדף', 'מערכות השירות', 'מצב מובילי הפליטה', 'מערכת הבקרה וההתרעה'];
+export const genItems = t => GEN[t] || GEN_DEFAULT;
+
+// Same rule as the company report: for each point, the average of high and low must meet the requirement
 export function evaluate1101(d) {
   const t = d.DevType || 'מנדף כימי';
   const rows = [['fullH', 'מפתח מלא / פתח העבודה – גבוה'], ['fullL', 'מפתח מלא / פתח העבודה – נמוך'], ...(t === 'מנדף כימי' ? [['c30H', 'מפתח 30 ס"מ – גבוה'], ['c30L', 'מפתח 30 ס"מ – נמוך']] : [])];
-  const res = rows.map(([k, l]) => {
-    const a = avg([0, 1, 2, 3, 4].map(i => d[`${k}${i}`]));
-    const r = reqFor(d, k);
-    const ok = a === null || r.min === null ? null : a >= r.min && (r.max ? a <= r.max : true);
-    return { k, l, a, r, ok };
-  });
-  const checks = [...SMOKE.map((_, i) => d['s' + i]), ...FUNC.map((_, i) => d['f' + i])].filter(Boolean);
+  const pairOk = (h, l) => {
+    const r = reqFor(d, h); if (r.min === null) return null;
+    const means = [0, 1, 2, 3, 4].map(i => avg([d[`${h}${i}`], d[`${l}${i}`]])).filter(x => x !== null);
+    if (!means.length) return null;
+    return means.every(m => m >= r.min && (r.max ? m <= r.max : true));
+  };
+  const pairs = { full: pairOk('fullH', 'fullL'), c30: t === 'מנדף כימי' ? pairOk('c30H', 'c30L') : null };
+  const res = rows.map(([k, l]) => ({ k, l, a: avg([0, 1, 2, 3, 4].map(i => d[`${k}${i}`])), r: reqFor(d, k), ok: k.startsWith('full') ? pairs.full : pairs.c30 }));
+  const checks = [...genItems(t).map((_, i) => d['g' + i]), ...SMOKE.map((_, i) => d['s' + i]), ...FUNC.map((_, i) => d['f' + i]), ...ENV.map((_, i) => d['e' + i])].filter(Boolean);
   const hepaOk = String(d.HepaPen ?? '').trim() === '' ? null : +d.HepaPen <= 0.01;
-  const parts = [...res.map(r => r.ok), hepaOk].filter(x => x !== null);
+  const parts = [pairs.full, pairs.c30, hepaOk].filter(x => x !== null);
   const overall = parts.length ? parts.every(Boolean) && !checks.includes('לא תקין') : null;
   return { t, res, hepaOk, overall };
 }
@@ -54,13 +61,15 @@ export default function Form1101({ d, set }) {
         </div>
       </Section>
 
+      <Section n="" title="בדיקה כללית" note="נדרש לדוח"><CheckList items={genItems(E.t)} data={d} set={set} prefix="g" /></Section>
+
       <Section n="3" title="מהירות אוויר בפתח (m/s)" note='מנדף כימי: ת"י 1839 · פחם פעיל: NF X 15-211'>
         {(E.t === 'עמדת שאיבה' || E.t === 'זרוע יניקה') && <div style={{ marginBottom: 10 }}><F label="דרישת הלקוח – מינימום (m/s)" value={d.ClientReq} onChange={v => set('ClientReq', v)} /></div>}
         <div className="ff-hood">
           <svg viewBox="0 0 160 100" width="160" height="100"><rect x="4" y="4" width="152" height="92" fill="none" stroke="#0f1e33" strokeWidth="2" />{[[22, 22, 1], [138, 22, 2], [80, 50, 3], [22, 78, 4], [138, 78, 5]].map(([x, y, n]) => <g key={n}><circle cx={x} cy={y} r="10" fill="#fff" stroke="#0b5cab" strokeWidth="2" /><text x={x} y={y + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill="#0b5cab">{n}</text></g>)}</svg>
           <div className="muted" style={{ fontSize: 13 }}>פתח המנדף – מבט מהחזית. מדידה ב־5 נקודות: ארבע פינות הפתח והמרכז. בחריגה מהדרישה – מדידה מלאה ב־15 נקודות.</div>
         </div>
-        <table className="t ff-t"><thead><tr><th>מצב הבדיקה</th>{[1, 2, 3, 4, 5].map(i => <th key={i}>{i}</th>)}<th>ממוצע</th><th>דרישה</th><th>תוצאה</th></tr></thead><tbody>
+        <table className="t ff-t"><thead><tr><th>מצב הבדיקה</th>{[1, 2, 3, 4, 5].map(i => <th key={i}>{i}</th>)}<th>ממוצע</th><th>דרישה (בכל נקודה: ממוצע גבוה ונמוך)</th><th>תוצאה</th></tr></thead><tbody>
           {E.res.map(r => <tr key={r.k}><td><b>{r.l}</b></td>{[0, 1, 2, 3, 4].map(i => <td key={i}><input className="f v" inputMode="decimal" value={d[`${r.k}${i}`] || ''} onChange={e => set(`${r.k}${i}`, e.target.value)} /></td>)}<td><b>{fmt(r.a)}</b></td><td style={{ fontSize: 13 }}>{r.r.text}</td><td><Result ok={r.ok} /></td></tr>)}
         </tbody></table>
       </Section>
