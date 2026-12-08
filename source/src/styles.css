@@ -117,3 +117,14 @@ input.f:focus,select.f:focus,textarea.f:focus{outline:2px solid #9cc3ef;border-c
 .ff-steps{display:flex;gap:6px;flex-wrap:wrap}
 .ff-steps span{padding:6px 12px;border-radius:20px;background:#eef1f5;color:var(--mut);font-weight:700;font-size:14px}
 .ff-steps span.done{background:var(--b2);color:var(--b)}
+
+/* Schedule */
+.sch-wrap{overflow-x:auto}
+.sch{width:100%;border-collapse:collapse;table-layout:fixed;min-width:860px}
+.sch th,.sch td{border:1px solid var(--line);vertical-align:top;padding:6px}
+.sch thead th{background:#f6f9fd;font-size:14px}.sch thead th small{display:block;color:var(--mut);font-weight:400}
+.sch tbody th{width:120px;background:#f6f9fd;text-align:right;font-size:14px}
+.sch td{height:92px}.sch .now{background:#fffbea}
+.sch-job{background:var(--b2);border-inline-start:4px solid var(--b);border-radius:8px;padding:6px 8px;margin-bottom:6px;cursor:grab;font-size:13px}
+.sch-job small{display:block;color:var(--mut)}
+.sch-pool{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.sch-pool .sch-job{min-width:180px}
