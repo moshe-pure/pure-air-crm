@@ -15,7 +15,10 @@ const limitsOf = (d, cls) => {
   if (ISO_LIMITS[cls]) return ISO_LIMITS[cls];
   return cls === '9' ? { '0.5': 35200000, '5.0': 293000 } : null;
 };
-export function limits0801(d, al = false) { return limitsOf(d, al ? alClass(d) : d.Grade || d.IsoClass); }
+export function limits0801(d, al = false) { const L = limitsOf(d, al ? alClass(d) : d.Grade || d.IsoClass); return L && !d.Grade && (al ? alClass(d) : d.IsoClass) === '5' ? { ...L, '0.3': 10200 } : L; }
+// Company practice: Grades and ISO 6–9 → 0.5 and 5 µm; ISO 5 → 0.3 and 0.5 µm. Returns the second size (the first is always 0.5).
+export const size2 = (d, al = false) => (!d.Grade && (al ? alClass(d) : d.IsoClass) === '5' ? '0.3' : '5.0');
+const key2 = sz => (sz === '0.3' ? '03' : '50');
 export const smokeItems = d => (hasAl0801(d)
   ? ['דלת החדר הנקי – המבואה (פתח הדלת)', 'דלת המבואה – המסדרון (פתח הדלת)', 'מתחת למסנני ה-HEPA בחדר הנקי', 'גרילי היניקה התחתונים']
   : [`פתח הכניסה ל${roomWord(d) === 'חדר נקי' ? 'חדר הנקי' : roomWord(d)}`, 'מתחת למסנני ה-HEPA', 'גרילי היניקה התחתונים']);
@@ -37,13 +40,14 @@ export function evaluate0801(d) {
   const NL = samplePoints(area), aNL = al ? samplePoints(aArea) : null;
   const rows = Math.min(40, NL || 1), aRows = al ? Math.min(40, aNL || 1) : 0;
   const max = (k, n) => { const v = Array.from({ length: n }, (_, i) => num(d[`${k}_${i}`])).filter(x => x !== null); return v.length ? Math.max(...v) : null; };
-  const m05 = max('pc05', rows), m50 = max('pc50', rows), a05 = max('pa05', aRows), a50 = max('pa50', aRows);
+  const s2 = size2(d), as2 = size2(d, true);
+  const m05 = max('pc05', rows), m50 = max('pc' + key2(s2), rows), a05 = max('pa05', aRows), a50 = max('pa' + key2(as2), aRows);
   const L = limits0801(d), AL = al ? limits0801(d, true) : null;
   const ok = (m, lim) => (m === null || lim === null || lim === undefined ? null : m <= lim);
   const both = (x, y) => ([x, y].some(v => v !== null) ? [x, y].filter(v => v !== null).every(Boolean) : null);
-  const r05 = L ? ok(m05, L['0.5']) : null, r50 = L ? ok(m50, L['5.0']) : null;
+  const r05 = L ? ok(m05, L['0.5']) : null, r50 = L ? ok(m50, L[s2]) : null;
   const partOk = both(r05, r50);
-  const alOk = AL ? both(ok(a05, AL['0.5']), ok(a50, AL['5.0'])) : null;
+  const alOk = AL ? both(ok(a05, AL['0.5']), ok(a50, AL[as2])) : null;
   const fc = Math.min(80, Math.max(0, +d.FilterCount || 0));
   const pens = Array.from({ length: fc }, (_, i) => num(d[`fp${i}`])).filter(x => x !== null);
   const penOk = pens.length ? pens.every(p => p <= 0.01) : null;
@@ -53,15 +57,16 @@ export function evaluate0801(d) {
   const smokeOk = sm.length ? !sm.includes('לא תקין') : null;
   const recOk = num(d.RecMin) === null ? null : +d.RecMin < recReq(d);
   const parts = [partOk, alOk, penOk, pressOk, smokeOk, recOk].filter(x => x !== null);
-  return { area, vol, al, aArea, aVol, NL, aNL, rows, aRows, m05, m50, a05, a50, L, AL, r05, r50, alOk, fc, penOk, pressOk, smokeOk, recOk, overall: parts.length ? parts.every(Boolean) : null };
+  return { area, vol, al, aArea, aVol, NL, aNL, rows, aRows, s2, as2, m05, m50, a05, a50, L, AL, r05, r50, alOk, fc, penOk, pressOk, smokeOk, recOk, overall: parts.length ? parts.every(Boolean) : null };
 }
 
 const lim = v => (v === null || v === undefined ? 'N/A' : v.toLocaleString('en-US'));
 
-function Counts({ d, set, k, n, title }) {
+function Counts({ d, set, k, n, title, sz = '5.0' }) {
+  const k2 = key2(sz);
   return (
-    <table className="t ff-t" style={{ marginBottom: 8 }}><thead><tr><th>{title}</th><th>≥0.5 µm</th><th>≥5.0 µm</th><th>הערה</th></tr></thead><tbody>
-      {Array.from({ length: n }, (_, i) => <tr key={i}><td><b>{i + 1}</b></td><td><input className="f" inputMode="numeric" value={d[`${k}05_${i}`] || ''} onChange={e => set(`${k}05_${i}`, e.target.value)} /></td><td><input className="f" inputMode="numeric" value={d[`${k}50_${i}`] || ''} onChange={e => set(`${k}50_${i}`, e.target.value)} /></td><td><input className="f" value={d[`${k}n_${i}`] || ''} onChange={e => set(`${k}n_${i}`, e.target.value)} /></td></tr>)}
+    <table className="t ff-t" style={{ marginBottom: 8 }}><thead><tr><th>{title}</th><th>≥0.5 µm</th><th>≥{sz} µm</th><th>הערה</th></tr></thead><tbody>
+      {Array.from({ length: n }, (_, i) => <tr key={i}><td><b>{i + 1}</b></td><td><input className="f" inputMode="numeric" value={d[`${k}05_${i}`] || ''} onChange={e => set(`${k}05_${i}`, e.target.value)} /></td><td><input className="f" inputMode="numeric" value={d[`${k}${k2}_${i}`] || ''} onChange={e => set(`${k}${k2}_${i}`, e.target.value)} /></td><td><input className="f" value={d[`${k}n_${i}`] || ''} onChange={e => set(`${k}n_${i}`, e.target.value)} /></td></tr>)}
     </tbody></table>
   );
 }
@@ -131,14 +136,14 @@ export default function Form0801({ d, set }) {
           <F label="מכשיר מדידה (מס׳ סידורי)" value={d.Instrument} onChange={v => set('Instrument', v)} />
           <F label="נפח דגימה לנקודה (ליטר)" inputMode="decimal" value={d.SampleL} onChange={v => set('SampleL', v)} />
         </div>
-        <Counts d={d} set={set} k="pc" n={E.rows} title={roomWord(d)} />
-        {E.al && <Counts d={d} set={set} k="pa" n={E.aRows} title="תא מעבר" />}
+        <Counts d={d} set={set} k="pc" n={E.rows} title={roomWord(d)} sz={E.s2} />
+        {E.al && <Counts d={d} set={set} k="pa" n={E.aRows} title="תא מעבר" sz={E.as2} />}
       </Section>
 
       <Section n="9" title="סיכום מול דרישות הסיווג" note={d.Grade ? `Grade ${d.Grade} · ${d.State === 'OPERATIONAL' ? 'בפעולה' : 'מנוחה'}` : d.IsoClass ? `ISO ${d.IsoClass}` : 'יש לבחור דרגה או ISO בסעיף 2'}>
-        <table className="t ff-t ref"><thead><tr><th></th><th>≥0.5 µm</th><th>≥5.0 µm</th></tr></thead><tbody>
+        <table className="t ff-t ref"><thead><tr><th></th><th>≥0.5 µm</th><th>≥{E.s2} µm</th></tr></thead><tbody>
           <tr><td><b>ערך מרבי שנמדד</b></td><td>{E.m05?.toLocaleString('en-US') ?? '—'}</td><td>{E.m50?.toLocaleString('en-US') ?? '—'}</td></tr>
-          <tr><td><b>גבול הדרגה / המחלקה</b></td><td>{E.L ? lim(E.L['0.5']) : '—'}</td><td>{E.L ? lim(E.L['5.0']) : '—'}</td></tr>
+          <tr><td><b>גבול הדרגה / המחלקה</b></td><td>{E.L ? lim(E.L['0.5']) : '—'}</td><td>{E.L ? lim(E.L[E.s2]) : '—'}</td></tr>
           <tr><td><b>תוצאה</b></td><td><Result ok={E.r05} /></td><td><Result ok={E.r50} /></td></tr>
         </tbody></table>
         {E.al && <div className="ff-res">תא מעבר ({classLabel(d, true)}): מרבי {E.a05?.toLocaleString('en-US') ?? '—'} / {E.a50?.toLocaleString('en-US') ?? '—'} · <Result ok={E.alOk} /></div>}
