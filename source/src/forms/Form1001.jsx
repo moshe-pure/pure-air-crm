@@ -1,5 +1,5 @@
 // טופס 10-01 — מנדף ביולוגי (same sections as the paper form, version 2.0)
-import { Section, F, Choice, OkBad, Result, CheckList, DetailsSection, ConclusionSection, avg, fmt } from './common.jsx';
+import { Section, F, Choice, OkBad, Result, CheckList, DetailsSection, ConclusionSection, AnnexTable, avg, fmt } from './common.jsx';
 
 const WIDTHS = [['0.9–1.2', 'מנדף ברוחב 0.9–1.2 מ׳', 6], ['1.5', 'מנדף 1.5 מ׳', 10], ['1.8', 'מנדף 1.8 מ׳', 12]];
 const SUPPLY_REQ = { EN: [0.25, 0.5, '0.25–0.50 · EN 12469'], ANNEX: [0.36, 0.54, '0.36–0.54 · ANNEX 1'] };
@@ -89,11 +89,7 @@ export default function Form1001({ d, set }) {
         <div className="ff-grid"><F label="טמפרטורה" unit="°C" inputMode="decimal" value={d.Temp} onChange={v => set('Temp', v)} /><F label="רעש" unit="dB" value={d.Noise} onChange={v => set('Noise', v)} /><F label="תאורה" unit="Lux" value={d.Lux} onChange={v => set('Lux', v)} /></div>
       </Section>
 
-      <Section n="9" title="גבולות חלקיקים לפי EU GMP ANNEX 1 (לעיון)" note="חלקיקים למ״ק">
-        <table className="t ff-t ref"><thead><tr><th>GRADE</th><th>מנוחה ≥0.5 µm</th><th>מנוחה ≥5.0 µm</th><th>בפעולה ≥0.5 µm</th><th>בפעולה ≥5.0 µm</th></tr></thead><tbody>
-          {[['A', '3,520', '20', '3,520', '20'], ['B', '3,520', '29', '352,000', '2,900'], ['C', '352,000', '2,900', '3,520,000', '29,000'], ['D', '3,520,000', '29,000', 'N/A', 'N/A']].map(r => <tr key={r[0]}>{r.map((c, i) => <td key={i}>{i ? c : <b>{c}</b>}</td>)}</tr>)}
-        </tbody></table>
-      </Section>
+      <Section n="9" title="גבולות חלקיקים לפי EU GMP ANNEX 1 (לעיון)" note="חלקיקים למ״ק"><AnnexTable /></Section>
 
       <ConclusionSection n="10" d={d} set={set} suggested={E.overall} word="המכשיר" />
     </>

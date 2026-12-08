@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 
 export const avg = arr => { const v = arr.filter(x => String(x ?? '').trim() !== '' && !isNaN(Number(x))).map(Number); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 export const fmt = (n, d = 2) => (n === null || n === undefined || isNaN(n) ? '—' : Number(n).toFixed(d));
+export const addMonths = (d, m) => { if (!d) return ''; const [y, mo, dd] = d.split('-').map(Number); const t = y * 12 + (mo - 1) + m; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}-${String(dd).padStart(2, '0')}`; };
 export const addYear = d => { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${+y + 1}-${m}-${dd}`; };
 
 export function Section({ n, title, children, note }) {
@@ -88,11 +89,11 @@ export function Signature({ label, value, onChange }) {
 }
 
 // Section 1 — client & unit details (prefilled from the client card / unit)
-export function DetailsSection({ d, set, unitWord = 'המכשיר', numLabel = "מס' המכשיר" }) {
-  const fields = [['Client', 'שם הלקוח / החברה', '40%'], ['Address', 'כתובת', '35%'], ['City', 'עיר', '20%'], ['Dept', 'מחלקה'], ['Contact', 'שם האחראי'], ['Phone', 'טלפון'], ['Building', 'בניין'], ['Floor', 'קומה'], ['Room', 'חדר'], ['UnitNo', numLabel], ['ClientNo', "מס' של הלקוח"], ['Model', 'דגם'], ['Maker', 'תוצרת']];
+export function DetailsSection({ d, set, unitWord = 'המכשיר', numLabel = "מס' המכשיר", fields: custom, title, n = '1' }) {
+  const fields = custom || [['Client', 'שם הלקוח / החברה', '40%'], ['Address', 'כתובת', '35%'], ['City', 'עיר', '20%'], ['Dept', 'מחלקה'], ['Contact', 'שם האחראי'], ['Phone', 'טלפון'], ['Building', 'בניין'], ['Floor', 'קומה'], ['Room', 'חדר'], ['UnitNo', numLabel], ['ClientNo', "מס' של הלקוח"], ['Model', 'דגם'], ['Maker', 'תוצרת']];
   return (
-    <Section n="1" title={`פרטי הלקוח ו${unitWord}`}>
-      <div className="ff-grid">{fields.map(([k, l]) => <F key={k} label={l} value={d[k]} onChange={v => set(k, v)} />)}</div>
+    <Section n={n} title={title || `פרטי הלקוח ו${unitWord}`}>
+      <div className="ff-grid">{fields.map(([k, l, , type]) => <F key={k} label={l} type={type || 'text'} value={d[k]} onChange={v => set(k, v)} />)}</div>
     </Section>
   );
 }
@@ -103,8 +104,9 @@ export function ConclusionSection({ n, d, set, suggested, word = 'המכשיר' 
     <Section n={n} title="מסקנה">
       {suggested !== null && <div className={'banner'} style={suggested ? { background: 'var(--g2)', color: 'var(--g)' } : { background: 'var(--r2)', color: 'var(--r)' }}>לפי התוצאות שהוזנו: {suggested ? `${word} עומד בדרישות` : `${word} אינו עומד בדרישות`}</div>}
       <Choice options={[['שמיש', `${word} שמיש`], ['אינו שמיש', `${word} אינו שמיש`]]} value={d.Conclusion} onChange={v => { set('Conclusion', v); set('ConcManual', true); }} />
+      {d.Grade === 'A' && <div className="muted" style={{ marginTop: 8 }}>Grade A – בדיקה פעמיים בשנה, התוקף לחצי שנה.</div>}
       <div className="ff-grid" style={{ marginTop: 10 }}>
-        <F label="תאריך הבדיקה" type="date" value={d.TestDate} onChange={v => { set('TestDate', v); set('ValidUntil', addYear(v)); }} />
+        <F label="תאריך הבדיקה" type="date" value={d.TestDate} onChange={v => { set('TestDate', v); set('ValidUntil', d.Grade === 'A' ? addMonths(v, 6) : addYear(v)); }} />
         <F label="בתוקף עד" type="date" value={d.ValidUntil} onChange={v => set('ValidUntil', v)} />
       </div>
       <label className="ff-f" style={{ marginTop: 10 }}><span>הערות / המלצות</span><textarea className="f" rows={3} value={d.Notes || ''} onChange={e => set('Notes', e.target.value)} /></label>
@@ -114,4 +116,42 @@ export function ConclusionSection({ n, d, set, suggested, word = 'המכשיר' 
       </div>
     </Section>
   );
+}
+
+// ISO 14644-1 Table 1 (particles/m³) and EU GMP Annex 1 (2022) Table 1
+export const ISO_LIMITS = { 5: { '0.5': 3520, '5.0': null }, 6: { '0.5': 35200, '5.0': 293 }, 7: { '0.5': 352000, '5.0': 2930 }, 8: { '0.5': 3520000, '5.0': 29300 } };
+// Company table (firm instruction): particles/m³, ≥0.5 µm / ≥5.0 µm; null = N/A
+export const GRADE_LIMITS = {
+  A: { rest: { '0.5': 3520, '5.0': 20 }, op: { '0.5': 3520, '5.0': 20 } },
+  B: { rest: { '0.5': 3520, '5.0': 29 }, op: { '0.5': 352000, '5.0': 2900 } },
+  C: { rest: { '0.5': 352000, '5.0': 2900 }, op: { '0.5': 3520000, '5.0': 29000 } },
+  D: { rest: { '0.5': 3520000, '5.0': 29000 }, op: { '0.5': null, '5.0': null } },
+};
+export function AnnexTable() {
+  const n = v => (v === null ? 'N/A' : v.toLocaleString('en-US'));
+  return <table className="t ff-t ref"><thead><tr><th>GRADE</th><th>מנוחה ≥0.5 µm</th><th>מנוחה ≥5.0 µm</th><th>בפעולה ≥0.5 µm</th><th>בפעולה ≥5.0 µm</th></tr></thead><tbody>{Object.entries(GRADE_LIMITS).map(([g, L]) => <tr key={g}><td><b>Grade {g}</b></td><td>{n(L.rest['0.5'])}</td><td>{n(L.rest['5.0'])}</td><td>{n(L.op['0.5'])}</td><td>{n(L.op['5.0'])}</td></tr>)}</tbody></table>;
+}
+// ISO 14644-1:2015 Table A.1 — minimum sampling locations by area (m²)
+const A1 = [[2, 1], [4, 2], [6, 3], [8, 4], [10, 5], [24, 6], [28, 7], [32, 8], [36, 9], [52, 10], [56, 11], [64, 12], [68, 13], [72, 14], [76, 15], [104, 16], [108, 17], [116, 18], [148, 19], [156, 20], [192, 21], [232, 22], [276, 23], [352, 24], [436, 25], [636, 26], [1000, 27]];
+export const samplePoints = area => { if (!area || area <= 0) return null; const r = A1.find(([a]) => area <= a); return r ? r[1] : Math.ceil(27 * (area / 1000)); };
+
+// Photo from the tablet camera, shrunk before saving
+export function Photo({ label, value, onChange }) {
+  const pick = e => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const img = new Image(); img.onload = () => { const k = Math.min(1, 1400 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); onChange(c.toDataURL('image/jpeg', 0.72)); URL.revokeObjectURL(img.src); };
+    img.src = URL.createObjectURL(f);
+  };
+  return (
+    <div className="ff-f">
+      <span>{label}</span>
+      {value && <img src={value} alt="" style={{ maxWidth: '100%', border: '1px solid var(--line)', borderRadius: 10 }} />}
+      <div className="row noprint" style={{ gap: 8 }}><label className="btn w" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>{value ? 'החלפת תמונה' : '📷 צילום / בחירת תמונה'}<input type="file" accept="image/*" capture="environment" hidden onChange={pick} /></label>{value && <button type="button" className="btn r" onClick={() => onChange('')}>הסרה</button>}</div>
+    </div>
+  );
+}
+
+// Simple signature box with a name, used by non-test forms
+export function SignBlock({ d, set, nameKey, sigKey, nameLabel, sigLabel, extra }) {
+  return <div><F label={nameLabel} value={d[nameKey]} onChange={v => set(nameKey, v)} />{extra}<Signature label={sigLabel} value={d[sigKey]} onChange={v => set(sigKey, v)} /></div>;
 }
