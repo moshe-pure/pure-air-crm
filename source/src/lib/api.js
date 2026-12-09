@@ -4,7 +4,7 @@ import { idToken } from './auth.js';
 import { seed } from './seed.js';
 
 export const DEMO = import.meta.env.VITE_FORCE_DEMO === '1' || new URLSearchParams(location.search).has('demo');
-export const KINDS = ['clients', 'contacts', 'units', 'activities', 'quotes', 'leads', 'tasks', 'instruments', 'jobs', 'catalog', 'settings'];
+export const KINDS = ['clients', 'contacts', 'units', 'activities', 'quotes', 'leads', 'tasks', 'instruments', 'jobs', 'catalog', 'settings', 'projects'];
 
 async function call(path, opts = {}) {
   const r = await fetch(`/api/${path}`, { ...opts, headers: { Authorization: `Bearer ${await idToken()}`, 'Content-Type': 'application/json' } });
