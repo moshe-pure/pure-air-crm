@@ -2,7 +2,7 @@
 import { neon } from '@neondatabase/serverless';
 import { auth } from './_auth.js';
 
-const KINDS = ['clients', 'contacts', 'units', 'activities', 'quotes', 'leads', 'tasks', 'instruments', 'jobs', 'catalog', 'settings'];
+const KINDS = ['clients', 'contacts', 'units', 'activities', 'quotes', 'leads', 'tasks', 'instruments', 'jobs', 'catalog', 'settings', 'projects'];
 const sql = neon(process.env.DATABASE_URL);
 let ready = false;
 
