@@ -46,7 +46,7 @@ export function JobsList() {
   const [tab, setTab] = useState('פתוחות');
   const [mine, setMine] = useState(false);
   const all = db.jobs.filter(isWork);
-  const waiting = db.quotes.filter(q => ['הזמנה התקבלה', 'אושרה'].includes(q.Status) && !all.some(j => j.QuoteId === q.id));
+  const waiting = db.quotes.filter(q => q.Kind !== 'project' && ['הזמנה התקבלה', 'אושרה'].includes(q.Status) && !all.some(j => j.QuoteId === q.id));
   const list = all
     .filter(j => tab === 'הכל' || (tab === 'פתוחות' ? !['הושלמה', 'בוטלה'].includes(j.Status) : j.Status === tab))
     .filter(j => !mine || [j.Tech, j.Tech2].includes(user?.name))
