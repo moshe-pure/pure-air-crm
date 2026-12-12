@@ -17,13 +17,14 @@ import Instruments from './pages/Instruments.jsx';
 import { ProjectsList, ProjectEditor } from './pages/Projects.jsx';
 import Quality from './pages/Quality.jsx';
 import Stock, { PoDoc } from './pages/Stock.jsx';
+import Tenders from './pages/Tenders.jsx';
 import { Dialogs } from './lib/dialog.jsx';
 
 const NAV = [
   ['#/', 'לוח בקרה'], ['#/clients', 'לקוחות'], ['#/units', 'יחידות ותוקפים'], ['#/quotes', 'הצעות מחיר'],
   ['#/jobs', 'הזמנות ועבודות'], ['#/schedule', 'יומן שיבוץ'], ['#/reports', 'דוחות בדיקה'], ['#/projects', 'פרויקטים'],
   ['#/stock', 'רכש ומלאי'], ['#/finance', 'כספים וגבייה', 1], ['#/instruments', 'מכשירים וכיולים'], ['#/quality', 'איכות'],
-  ['#/portal', 'פורטל לקוח', 1], ['#/tenders', 'מכרזים', 1], ['#/ai', 'עוזר חכם', 1], ['#/catalog', 'קטלוג ומחירון'],
+  ['#/portal', 'פורטל לקוח', 1], ['#/tenders', 'מכרזים'], ['#/ai', 'עוזר חכם', 1], ['#/catalog', 'קטלוג ומחירון'],
 ];
 
 function useHash() {
@@ -63,6 +64,7 @@ export default function App() {
   else if (parts[0] === 'quality') page = <Quality />;
   else if (parts[0] === 'stock' && parts[1] === 'po') page = <PoDoc id={parts[2]} />;
   else if (parts[0] === 'stock') page = <Stock />;
+  else if (parts[0] === 'tenders') page = <Tenders />;
   else page = <Soon title={(NAV.find(n => n[0] === '#/' + parts[0]) || [, 'בקרוב'])[1]} />;
 
   const active = '#/' + (parts[0] || '');
