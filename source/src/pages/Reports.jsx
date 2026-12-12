@@ -8,20 +8,15 @@ import Form0801, { evaluate0801, KEEP0801 } from '../forms/Form0801.jsx';
 import Form0901, { evaluate0901, KEEP0901 } from '../forms/Form0901.jsx';
 import { FormWO, Form1201, Form1401 } from '../forms/FormOther.jsx';
 import { addYear, addMonths } from '../forms/common.jsx';
-import { buildBsc, bscFileName, bscProblem } from '../reports/bsc.js';
-import { buildHood, hoodFileName, hoodProblem } from '../reports/hood.js';
-import { buildCleanroom, cleanroomFileName, cleanroomProblem } from '../reports/cleanroom.js';
-import { buildLaminar, laminarFileName, laminarProblem } from '../reports/laminar.js';
-import { buildAC, acFileName, acProblem } from '../reports/ac.js';
-import { buildGB, gbFileName, gbProblem } from '../reports/gb.js';
-import { buildCA, caFileName, caProblem } from '../reports/ca.js';
 import FormCA, { evaluateCA, KEEP_CA } from '../forms/FormCA.jsx';
 import FormGB, { evaluateGB, KEEP_GB } from '../forms/FormGB.jsx';
 import FormAC, { evaluateAC, KEEP_AC, acRoom } from '../forms/FormAC.jsx';
 import { download } from '../reports/excel.js';
 
 // Company Excel report per form (more forms get templates step by step)
-const REPORTS = { '10-01': { build: buildBsc, name: bscFileName, problem: bscProblem }, '11-01': { build: buildHood, name: hoodFileName, problem: hoodProblem }, '08-01': { build: buildCleanroom, name: cleanroomFileName, problem: cleanroomProblem }, '09-01': { build: buildLaminar, name: laminarFileName, problem: laminarProblem }, 'AC': { build: buildAC, name: acFileName, problem: acProblem }, 'GB': { build: buildGB, name: gbFileName, problem: gbProblem }, 'CA': { build: buildCA, name: caFileName, problem: caProblem } };
+import { REPORTS } from '../reports/index.js';
+import { publishReport } from '../lib/portal.js';
+import { DEMO } from '../lib/api.js';
 const ST = s => (s === 'ממתין לאישור' ? 'ממתין להפקה' : s || 'טיוטה');
 const STEPS = ['טיוטה', 'ממתין להפקה', 'ממתין ל-QA', 'אושר'];
 const stCls = s => ({ 'ממתין להפקה': 'po', 'ממתין ל-QA': 'pb', 'אושר': 'pg' }[ST(s)] || 'pn');
@@ -174,6 +169,16 @@ function Approval({ job, setJob, saveNow, F }) {
     await saveNow({ Status: 'אושר', QaBy: me, QaAt: today() });
     if (job.UnitId && db.units.find(u => u.id === job.UnitId)) await update('units', job.UnitId, { LastTest: d.TestDate, ValidUntil: d.ValidUntil, Result: d.Conclusion === 'שמיש' ? 'תקין' : 'לא תקין' });
     toast('הדוח אושר. תוקף היחידה עודכן');
+    await publish({ ...job, Status: 'אושר', QaBy: me, QaAt: today() });
+  };
+  const publish = async (j = job) => {
+    if (DEMO || !R) return;
+    const setting = (db.settings || []).find(s => s.Key === 'portal');
+    if (!setting?.DriveId) { toast('הדוח אושר. כדי שיעלה אוטומטית לפורטל ול־FS – יש להשלים פעם אחת את מסך "פורטל לקוח"'); return; }
+    setBusy(true);
+    try { toast(await publishReport({ ...j, ReportNo: j.ReportNo || autoNo() }, db, update, setting)); setJob(x => ({ ...x, PortalAt: today(), PortalError: '' })); }
+    catch (e) { await update('jobs', j.id, { PortalError: e.message }); setJob(x => ({ ...x, PortalError: e.message })); toast('הדוח אושר, אבל הפרסום לפורטל נכשל: ' + e.message); }
+    setBusy(false);
   };
   const back = async () => { const why = await askText('מה צריך לתקן?'); if (why === null || why === undefined) return; await saveNow({ Status: 'טיוטה', ReturnNote: why }); toast('הוחזר לטכנאי לתיקון'); };
   return (
@@ -191,6 +196,11 @@ function Approval({ job, setJob, saveNow, F }) {
         {st === 'ממתין להפקה' && <button className="btn g" onClick={issue}>בדקתי – הדוח הופק, העבר ל־QA</button>}
         {st === 'ממתין ל-QA' && <button className="btn g" onClick={approve}>אישור QA – הדוח מאושר</button>}
         {st !== 'אושר' && <button className="btn r" onClick={back}>החזרה לטכנאי לתיקון</button>}
+        {st === 'אושר' && R && !DEMO && <button className="btn w" disabled={busy} onClick={() => publish()}>{job.PortalAt ? 'פרסום מחדש לפורטל' : 'פרסום לפורטל ול־FS'}</button>}
+      </div>
+      <div className="muted" style={{ marginTop: 8 }}>
+        {job.PortalAt && <span>✓ עלה לפורטל הלקוח ונשמר ב־FS ב־{fmtDate(job.PortalAt)}{job.FsPath ? ` · ${job.FsPath}` : ''}</span>}
+        {job.PortalError && <span style={{ color: 'var(--r)' }}>הפרסום לפורטל נכשל: {job.PortalError}</span>}
       </div>
     </div>
   );
