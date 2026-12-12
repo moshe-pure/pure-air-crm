@@ -18,13 +18,15 @@ import { ProjectsList, ProjectEditor } from './pages/Projects.jsx';
 import Quality from './pages/Quality.jsx';
 import Stock, { PoDoc } from './pages/Stock.jsx';
 import Tenders from './pages/Tenders.jsx';
+import Portal from './pages/Portal.jsx';
+import { runReminders } from './lib/portal.js';
 import { Dialogs } from './lib/dialog.jsx';
 
 const NAV = [
   ['#/', 'לוח בקרה'], ['#/clients', 'לקוחות'], ['#/units', 'יחידות ותוקפים'], ['#/quotes', 'הצעות מחיר'],
   ['#/jobs', 'הזמנות ועבודות'], ['#/schedule', 'יומן שיבוץ'], ['#/reports', 'דוחות בדיקה'], ['#/projects', 'פרויקטים'],
   ['#/stock', 'רכש ומלאי'], ['#/finance', 'כספים וגבייה', 1], ['#/instruments', 'מכשירים וכיולים'], ['#/quality', 'איכות'],
-  ['#/portal', 'פורטל לקוח', 1], ['#/tenders', 'מכרזים'], ['#/ai', 'עוזר חכם', 1], ['#/catalog', 'קטלוג ומחירון'],
+  ['#/portal', 'פורטל לקוח'], ['#/tenders', 'מכרזים'], ['#/ai', 'עוזר חכם', 1], ['#/catalog', 'קטלוג ומחירון'],
 ];
 
 function useHash() {
@@ -34,8 +36,9 @@ function useHash() {
 }
 
 export default function App() {
-  const { db, status, error, user, toastMsg } = useStore();
+  const { db, status, error, user, toastMsg, update, add } = useStore();
   const hash = useHash();
+  useEffect(() => { if (db && !DEMO) setTimeout(() => runReminders(db, update, add).catch(e => console.warn('reminders', e)), 4000); }, [!!db]);
   if (error) return <div className="loading"><div className="card" style={{ maxWidth: 520 }}><b>שגיאה בחיבור</b><p className="muted">{error}</p><button className="btn" onClick={() => location.reload()}>נסה שוב</button></div></div>;
   if (status || !db) return <div className="loading">{status || 'טוען…'}</div>;
 
@@ -65,6 +68,7 @@ export default function App() {
   else if (parts[0] === 'stock' && parts[1] === 'po') page = <PoDoc id={parts[2]} />;
   else if (parts[0] === 'stock') page = <Stock />;
   else if (parts[0] === 'tenders') page = <Tenders />;
+  else if (parts[0] === 'portal') page = <Portal />;
   else page = <Soon title={(NAV.find(n => n[0] === '#/' + parts[0]) || [, 'בקרוב'])[1]} />;
 
   const active = '#/' + (parts[0] || '');
