@@ -37,3 +37,14 @@ export async function idToken() {
 
 export const currentUser = () => account;
 export const signOut = () => msal.logoutRedirect({ account });
+
+// Microsoft Graph (Outlook + OneDrive/SharePoint) for the client portal: send mail as the signed-in user,
+// save approved reports to the company file library and convert them to PDF.
+export const GRAPH_SCOPES = ['Mail.Send', 'Files.ReadWrite.All', 'Sites.ReadWrite.All'];
+export async function graphToken(interactive = false) {
+  try { return (await msal.acquireTokenSilent({ scopes: GRAPH_SCOPES, account })).accessToken; }
+  catch (e) {
+    if (!interactive) throw new Error('נדרש חיבור חד-פעמי למיקרוסופט (מסך פורטל לקוח)');
+    return (await msal.acquireTokenPopup({ scopes: GRAPH_SCOPES, account })).accessToken;
+  }
+}
